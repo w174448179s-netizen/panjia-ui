@@ -18,7 +18,6 @@
         />
         <PanjiaDeptSelect
           v-model="query.deptId"
-          :scope="false"
           leaf-only
           placeholder="全部末级部门"
           width="200px"

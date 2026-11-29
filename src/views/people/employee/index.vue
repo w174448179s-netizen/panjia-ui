@@ -188,10 +188,10 @@
             <dict-tag :options="panjia_employee_level" :value="scope.row.levelCode" />
           </template>
         </el-table-column>
-        <el-table-column label="社保" align="center" prop="socialInsured" width="70">
+        <el-table-column label="社保状态" align="center" prop="socialStatus" width="100">
           <template #default="scope">
-            <el-tag :type="scope.row.socialInsured ? 'success' : 'info'" size="small">
-              {{ scope.row.socialInsured ? '✓' : '—' }}
+            <el-tag :type="socialStatusTagType(scope.row.socialStatus)" size="small">
+              {{ socialStatusLabel(scope.row.socialStatus) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -424,8 +424,20 @@
             </el-form-item>
           </el-col>
           <el-col :span="8">
+            <el-form-item label="社保状态" prop="socialStatus">
+              <el-select v-model="form.socialStatus" style="width: 100%" @change="applySocialStatus">
+                <el-option
+                  v-for="option in SOCIAL_STATUS_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
             <el-form-item label="缴社保" prop="socialInsured">
-              <el-switch v-model="form.socialInsured" />
+              <el-switch v-model="form.socialInsured" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -467,7 +479,7 @@
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12" v-if="form.socialInsured">
+          <el-col :span="12" v-if="form.socialStatus === 'COMPANY'">
             <el-form-item label="社保金额">
               <el-input-number v-model="form.socialFee" :min="0" :precision="2" :controls="false" style="width:100%" />
               <span class="form-tip" style="margin-left:8px">元/月，不填用全局默认</span>
@@ -572,11 +584,11 @@
             </span>
             <el-tag v-else type="info" size="small">默认（积分绩效）</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="社保">
-            <el-tag :type="detailData.socialInsured ? 'success' : 'info'" size="small">
-              {{ detailData.socialInsured ? '已缴' : '未缴' }}
+          <el-descriptions-item label="社保状态">
+            <el-tag :type="socialStatusTagType(detailData.socialStatus)" size="small">
+              {{ socialStatusLabel(detailData.socialStatus) }}
             </el-tag>
-            <span v-if="detailData.socialInsured && detailData.socialFee" class="detail-amount">
+            <span v-if="detailData.socialStatus === 'COMPANY' && detailData.socialFee" class="detail-amount">
               {{ detailData.socialFee }} 元/月
             </span>
           </el-descriptions-item>
@@ -901,7 +913,7 @@ const CONTRACT_TYPE_LABELS: Record<string, string> = {
 const contractTypeLabel = (type: string) => CONTRACT_TYPE_LABELS[type] ?? type;
 
 // ==================== 列表 ====================
-// 门店/组别筛选：全系统统一数据权限口径（useDeptScope：默认本部门、树裁剪为子树、不可清空）
+// 门店/组别筛选：完全按角色数据权限（useDeptScope：全量/自定多门店/本部门/本部门及以下/仅本人）
 const { deptLocked, defaultDeptId } = useDeptScope();
 
 /** 默认展示状态：离职默认不显示，需主动勾选「离职」才可见 */
@@ -992,6 +1004,21 @@ const loadOptions = async () => {
 };
 
 // ==================== 新增 / 修改 ====================
+const SOCIAL_STATUS_OPTIONS = [
+  { value: 'COMPANY', label: '本公司缴纳' },
+  { value: 'EXTERNAL', label: '他处已缴' },
+  { value: 'NONE', label: '未缴纳' }
+] as const;
+
+const socialStatusLabel = (status?: string) =>
+  SOCIAL_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? '未缴纳';
+
+const socialStatusTagType = (status?: string) => {
+  if (status === 'COMPANY') return 'success';
+  if (status === 'EXTERNAL') return 'warning';
+  return 'info';
+};
+
 const formRef = ref<ElFormInstance>();
 const submitLoading = ref(false);
 const formDialog = reactive({ visible: false, title: '', isEdit: false });
@@ -1015,6 +1042,7 @@ const initForm = (): EmployeeCreateForm & EmployeeUpdateForm => ({
   hireDate: '',
   status: 'ACTIVE',
   socialInsured: false,
+  socialStatus: 'NONE',
   housingInsured: false,
   commercialInsured: false,
   dormitory: false,
@@ -1031,6 +1059,14 @@ const initForm = (): EmployeeCreateForm & EmployeeUpdateForm => ({
 });
 
 const form = reactive<EmployeeCreateForm & EmployeeUpdateForm>({ ...initForm() });
+
+/** 社保状态是唯一编辑入口；开关由他处已缴/本公司缴纳派生为开，他处已缴金额固定为 0。 */
+const applySocialStatus = () => {
+  form.socialInsured = form.socialStatus !== 'NONE';
+  if (form.socialStatus === 'EXTERNAL') {
+    form.socialFee = 0;
+  }
+};
 
 const rules = {
   employeeCode: [{ required: true, message: '工号不能为空', trigger: 'blur' }],
@@ -1081,6 +1117,13 @@ const handleUpdate = async (row: Employee) => {
   form.hireDate = detail.hireDate ?? '';
   form.leaveDate = detail.leaveDate ?? undefined;
   form.status = detail.status;
+  form.socialStatus =
+    detail.socialStatus ??
+    (Number(detail.socialFee) > 0 && Number(detail.socialFee) < 0.1
+      ? 'EXTERNAL'
+      : detail.socialInsured
+        ? 'COMPANY'
+        : 'NONE');
   form.socialInsured = !!detail.socialInsured;
   form.housingInsured = !!detail.housingInsured;
   form.commercialInsured = !!detail.commercialInsured;
@@ -1094,6 +1137,7 @@ const handleUpdate = async (row: Employee) => {
   form.commercialFee = detail.commercialFee ?? undefined;
   form.housingFund = detail.housingFund ?? undefined;
   form.dormitoryFee = detail.dormitoryFee ?? undefined;
+  applySocialStatus();
   formDialog.isEdit = true;
   formDialog.title = '修改员工';
   formDialog.visible = true;
@@ -1113,6 +1157,7 @@ const handleResetQueryPassword = async (row: Employee) => {
 };
 
 const submitForm = () => {
+  applySocialStatus();
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) {
       return;
@@ -1159,6 +1204,7 @@ const FACT_TYPE_OPTIONS = [
   { code: 'STATUS', desc: '状态' },
   { code: 'DEPT', desc: '归属部门' },
   { code: 'SOCIAL', desc: '社保' },
+  { code: 'SOCIAL_STATUS', desc: '社保状态' },
   { code: 'SOCIAL_FEE', desc: '社保金额' },
   { code: 'HOUSING', desc: '公积金' },
   { code: 'HOUSING_FUND', desc: '公积金金额' },

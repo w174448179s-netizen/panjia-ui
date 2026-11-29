@@ -7,6 +7,7 @@ import type {
   EmployeeQuery,
   EmployeeUpdateForm,
   PageResult,
+  PanjiaDataScope,
   PeopleImportBatch,
   PeopleImportIssue,
   PostOption,
@@ -61,6 +62,10 @@ export const employeeApi = {
   /** 部门树选项（门店 → 组别，不含客户根节点） */
   deptTree() {
     return panjiaRequest.get<DeptNode[]>('/people/employee/deptTree');
+  },
+  /** 当前登录用户的数据权限范围（按角色 data_scope 解析） */
+  dataScope() {
+    return panjiaRequest.get<PanjiaDataScope>('/people/employee/dataScope');
   },
   /** 员工-系统账户对齐（自动修复 dept/岗位角色/离职禁用差异） */
   reconcile() {
