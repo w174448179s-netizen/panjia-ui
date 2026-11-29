@@ -560,6 +560,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useDeptScope } from '@/hooks/useDeptScope';
+import { checkPermi } from '@/utils/permission';
 import {
   lfApi,
   type LfAccount,
@@ -719,6 +720,8 @@ function findDept(nodes: any[], deptId: string): any {
 }
 
 async function loadAccounts() {
+  // 账户下拉依赖 ledger:lf:account:list；无该权限时不调用，避免 403 弹错（下拉留空）
+  if (!checkPermi(['ledger:lf:account:list'])) { accounts.value = []; return; }
   const page = await lfApi.listAccounts({ pageNum: 1, pageSize: 500 });
   accounts.value = page.rows || [];
 }

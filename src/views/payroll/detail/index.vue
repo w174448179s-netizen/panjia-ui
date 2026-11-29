@@ -267,6 +267,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Lock, Download, InfoFilled, RefreshLeft } from '@element-plus/icons-vue';
 import { payrollApi, orgCommissionTraceApi, type PayrollBatch, type PayrollDetail } from '@/api/panjia/payroll';
+import { checkPermi } from '@/utils/permission';
 import { useDeptEmpFilter } from '@/hooks/useDeptEmpFilter';
 import EmployeeSelect from '@/components/EmployeeSelect/index.vue';
 import PanjiaDeptSelect from '@/components/PanjiaDeptSelect/index.vue';
@@ -444,6 +445,8 @@ watch([filterDeptId, filterEmployeeId], () => resetPage());
 
 /* ───────────── 数据加载 ───────────── */
 const loadBatches = async () => {
+  // 批次下拉依赖 payroll:batch:list；无该权限时不调用，避免 403 弹错（批次留空）
+  if (!checkPermi(['payroll:batch:list'])) { batches.value = []; return; }
   try {
     const res = await payrollApi.listBatches();
     batches.value = (res as any).data ?? [];

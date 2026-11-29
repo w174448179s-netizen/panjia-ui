@@ -158,6 +158,7 @@ import { payrollApi, type ManualItem } from '@/api/panjia/payroll';
 import { employeeApi } from '@/api/panjia/employee';
 import type { Employee } from '@/api/panjia/types';
 import { useDict } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
 import { useManualItemFreeze } from '@/hooks/payroll/useManualItemFreeze';
 import EmployeeSelect from '@/components/EmployeeSelect/index.vue';
 import type { PerformanceEmployeeOption } from '@/api/panjia/performance';
@@ -300,6 +301,8 @@ const load = async () => {
 };
 
 const preloadEmployees = async () => {
+  // 员工姓名缓存依赖 people:employee:list；无该权限时不调用，避免 403 弹错（姓名留空）
+  if (!checkPermi(['people:employee:list'])) return;
   const ids = Array.from(new Set(list.value.map((r) => String(r.employeeId))));
   const missing = ids.filter((id) => !empCache.value.has(id));
   if (!missing.length) return;

@@ -730,6 +730,8 @@ const employeeName = (empId: number | string | undefined) => {
 };
 
 const loadEmployeeMap = async () => {
+  // 员工姓名翻译依赖 people:employee:list；无该权限时不调用，避免 403 弹错（姓名留空）
+  if (!checkPermi(['people:employee:list'])) return;
   try {
     const res: any = await employeeApi.list({ pageNum: 1, pageSize: 9999 });
     for (const e of res.data?.rows ?? []) {
@@ -796,6 +798,8 @@ const handleQuery = () => {
 // ==================== 类型筛选（选项随期间/部门/员工范围变化） ====================
 const bizTypeOptions = ref<string[]>([]);
 const loadBizTypes = async () => {
+  // 类型下拉依赖 perf:fact:list；无该权限（如仅 perf:received）时不调用，避免 403 弹错
+  if (!checkPermi(['perf:fact:list'])) { bizTypeOptions.value = []; return; }
   try {
     const res = await performanceApi.listSearchBizTypes({
       period: queryParams.period,

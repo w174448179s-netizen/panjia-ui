@@ -504,6 +504,8 @@ const { deptLocked, defaultDeptId } = useDeptScope();
 // 类型下拉选项：随部门数据范围实时变化（与列表同权限口径）
 const bizTypeOptions = ref<string[]>([]);
 const loadBizTypes = async () => {
+  // 类型下拉依赖 perf:fact:list；无该权限（如仅 commission:apply）时不调用，避免 403 弹错
+  if (!checkPermi(['perf:fact:list'])) { bizTypeOptions.value = []; return; }
   try {
     const res = await performanceApi.listSearchBizTypes({
       deptId: isAgent.value ? undefined : queryParams.deptId,

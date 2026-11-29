@@ -231,6 +231,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { payrollApi, type PerfScheme, type PerfSchemeType } from '@/api/panjia/payroll';
+import { checkPermi } from '@/utils/permission';
 
 interface TierRow { min: number | null; max: number | null; rate?: number; amount?: number; }
 
@@ -303,6 +304,8 @@ const summary = (row: PerfScheme) => {
 const loadList = async () => {
   loading.value = true;
   try {
+    // 方案列表依赖 payroll:rule:list；无该权限时不调用，避免 403 弹错（列表留空）
+    if (!checkPermi(['payroll:rule:list'])) { list.value = []; return; }
     // 拦截器返回 R 包装对象（{code,msg,data}），业务数据取 .data（与全站约定一致）
     const res = await payrollApi.perfSchemeList();
     list.value = res.data ?? [];

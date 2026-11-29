@@ -224,6 +224,7 @@
 <script setup lang="ts">
 import { importApi } from '@/api/panjia/import';
 import type { ImportBatch, ImportIssue } from '@/api/panjia/types';
+import { checkPermi } from '@/utils/permission';
 import modal from '@/plugins/modal';
 import { ElMessageBox } from 'element-plus';
 import { InfoFilled, Warning, Download, Refresh, Loading, Box, CircleClose, MoreFilled } from '@element-plus/icons-vue';
@@ -334,6 +335,8 @@ const batches = ref<ImportBatch[]>([]);
 const loadBatches = async () => {
   listLoading.value = true;
   try {
+    // 批次历史依赖 import:batch:list；无该权限时不调用，避免 403 弹错（列表留空）
+    if (!checkPermi(['import:batch:list'])) { batches.value = []; return; }
     const res = await importApi.listBatches(SOURCE_TYPE, period.value || undefined);
     const list = res.data ?? [];
     list.sort((a, b) => new Date(b.createTime).getTime() - new Date(a.createTime).getTime());
