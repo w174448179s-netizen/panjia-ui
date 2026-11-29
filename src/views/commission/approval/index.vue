@@ -83,7 +83,7 @@
         <div class="summary-right">
           <span class="summary-amount">
             结佣合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
             <span class="summary-sep">｜</span>
             实收：<b :class="{ 'received-net-negative': num(summary.totalReceivedNetAmount) < 0 }">{{ formatAmount(summary.totalReceivedNetAmount) }}</b>
             <span v-if="num(summary.totalReceivedNetAmount) !== num(summary.totalReceivedAmount)" class="summary-sub">
@@ -91,7 +91,7 @@
             </span>
             <span class="summary-sep">｜</span>
             新签合计：<b>{{ formatAmount(summary.totalExpectedAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
           </span>
           <el-button v-if="checkPermi(['commission:apply:batch'])" type="success" plain icon="DocumentChecked" @click="openBatchApprove">批量审批{{ selectedRows.length > 0 ? `(${selectedRows.length})` : '' }}</el-button>
         </div>
@@ -171,7 +171,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="折算后" align="right" width="190">
+        <el-table-column label="计薪业绩" align="right" width="190">
           <template #default="{ row }">
             <span class="amount amount-ink">¥{{ formatAmount(row.convertedAmount) }}</span>
           </template>
@@ -190,7 +190,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="190">
+        <el-table-column label="计薪业绩" align="right" width="190">
           <template #default="{ row }">
             <template v-if="isAdjusted(row)">
               <span class="amount-strike">¥{{ formatAmount(row.originalExpectedConvertedAmount) }}</span>

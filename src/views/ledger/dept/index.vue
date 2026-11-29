@@ -12,9 +12,9 @@
           style="width: 150px"
           @change="loadReport"
         />
-        <el-button type="primary" plain icon="Search" @click="loadReport">生成报表</el-button>
+        <el-button type="primary" plain icon="Search" v-hasPermi="['ledger:dept:list']" @click="loadReport">生成报表</el-button>
         <div class="flex-1" />
-        <el-button icon="Download" :disabled="!report" @click="exportExcel">导出 Excel</el-button>
+        <el-button icon="Download" v-hasPermi="['ledger:dept:export']" :disabled="!report" @click="exportExcel">导出 Excel</el-button>
       </div>
 
       <div v-loading="loading" class="report-scroll">
@@ -77,10 +77,6 @@
               </tr>
             </tbody>
           </table>
-          <div class="report-footer">
-            <span>说明：支出以负数展示；佣金收入取实收明细（有效明细+已审批），总监个人实收业务归天街地产；工资=应发大于0的员工工资合计 + 总监底薪按店组数平摊（6000÷店组数）+ 各组店组提成，总监个人业绩提成作为个人支出归天街地产；</span>
-            <span>宿舍收入=其他部门宿舍支出汇总至天街地产；手工录入按生效期间与归属月相交整笔计入；“未分配”为非末级部门上的数据。</span>
-          </div>
         </div>
         <el-empty v-else-if="!loading" description="请选择归属月生成报表" />
       </div>
@@ -307,14 +303,5 @@ onMounted(loadReport);
 .profit-row td {
   background: #eef7ee;
   color: #1f7a33;
-}
-.report-footer {
-  margin-top: 8px;
-  color: #909399;
-  font-size: 12px;
-  line-height: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 </style>

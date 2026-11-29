@@ -9,6 +9,9 @@
       <button type="button" :disabled="submitting" @click="submitPassword">
         {{ submitting ? '处理中…' : stage === 'needSet' ? '设置并查询' : '验证并查询' }}
       </button>
+      <p v-if="stage === 'needVerify'" style="margin: 12px 0 0; font-size: 12px; color: #909399">
+        忘记密码？请联系管理员在「员工管理」中重置查询密码
+      </p>
     </div>
 
     <template v-else>
@@ -126,11 +129,16 @@
 </template>
 
 <script setup lang="ts" name="MobilePayroll">
-import { computed, onMounted, ref } from 'vue';
-import { mySalaryApi, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
+import { computed, onMounted, ref, toRefs } from 'vue';
+import { mySalaryApi, type ManualItem, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
+import { useDict } from '@/utils/dict';
 import { formatMoney } from '../utils';
 
 const detailOpen = ref(true);
+const {
+  panjia_payroll_income_type: incomeTypeOptions,
+  panjia_payroll_deduct_type: deductTypeOptions
+} = toRefs<any>(useDict('panjia_payroll_income_type', 'panjia_payroll_deduct_type'));
 
 const stage = ref<'checking' | 'needSet' | 'needVerify' | 'ready'>('checking');
 const password = ref('');
@@ -149,6 +157,15 @@ const percent = (value?: number | null) => (value === null || value === undefine
 /** 金额格式化（计算过程展示用） */
 const fmt2 = (value: unknown) =>
   Number(value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 其他收入/支出逐笔说明：类型 + 金额 + 事由，字典外的历史类型原样展示。 */
+const manualItemSource = (items: ManualItem[] | undefined, options: any[], fallback: string) => {
+  if (!items?.length) return fallback;
+  return items.map((item) => {
+    const typeLabel = options?.find((d) => d.value === item.subType)?.label || item.subType || '其他';
+    return `${typeLabel}：¥${fmt2(item.amount)}${item.reason ? `（${item.reason}）` : ''}`;
+  }).join('；');
+};
 
 /** 解析引擎落地的计算过程 JSON */
 const parseJson = (raw: unknown) => {
@@ -283,7 +300,7 @@ const incomeItems = computed<DetailLine[]>(() => {
       steps: mentorBonusSteps(d).map(mentorBonusStepText)
     },
     { label: '奖金', value: Number(d.bonus ?? 0), source: '奖金审批单' },
-    { label: '其他收入', value: Number(d.otherIncome ?? 0), source: '收入录入记录（补贴/补发等）' }
+    { label: '其他收入', value: Number(d.otherIncome ?? 0), source: manualItemSource(d.otherIncomeItems, incomeTypeOptions.value, '收入录入记录（补贴/补发等）') }
   ];
   // 保底补足未触发（0）但有计算过程时仍展示，让员工看到是否触发
   return rows.filter((item) => item.value !== 0 || (item.label === '保底补足' && !!d.guaranteeCalcProcess));
@@ -302,7 +319,7 @@ const deductItems = computed<DetailLine[]>(() => {
     { label: '商业保险', value: d.commercialInsurance, source: `人事数据：¥${fmt2(d.commercialInsurance)}/月` },
     { label: '宿舍费', value: d.dormitoryFee, source: `人事数据（住宿）：¥${fmt2(d.dormitoryFee)}` },
     { label: '负工资结转', value: d.negativeCarryover, source: `上月负工资余额：¥${fmt2(Math.abs(Number(d.negativeCarryover ?? 0)))}` },
-    { label: '其他支出', value: d.otherDeduct, source: '支出录入记录（培训费/罚款等）' },
+    { label: '其他支出', value: d.otherDeduct, source: manualItemSource(d.otherDeductItems, deductTypeOptions.value, '支出录入记录（培训费/罚款等）') },
     { label: '个税', value: d.tax, source: '系统按累计预扣法计算' }
   ];
   return rows

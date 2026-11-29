@@ -82,7 +82,7 @@
             <span class="summary-sep">｜</span>
             <!-- 按员工筛选时后端返回该员工应收份额合计（员工口径），否则为单据级应收合计 -->
             {{ queryParams.employeeId ? '员工新签合计' : '新签合计' }}<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-expected">{{ formatAmount(summaryExpectedAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summaryExpectedConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summaryExpectedConvertedAmount) }}）</span>
           </span>
         </div>
         <div class="summary-right">
@@ -302,7 +302,7 @@
           </template>
           <span v-else class="amount amount-red">¥{{ formatAmount(detailApp.receivedAmount) }}</span>
         </el-descriptions-item>
-        <!-- 新签业绩（应收合计）：有调整时展示「原值 → 调整后值」，折算后同形式 -->
+        <!-- 新签业绩（应收合计）：有调整时展示「原值 → 调整后值」，计薪业绩同形式 -->
         <el-descriptions-item label="应收合计" :span="2">
           <template v-if="detailAdjusted">
             <span class="amount-strike">¥{{ formatAmount(detailApp.originalExpectedAmount) }}</span>
@@ -314,7 +314,7 @@
             <span class="amount amount-expected">¥{{ formatAmount(detailApp.expectedAmount) }}</span>
           </template>
           <span class="converted-inline">
-            折算后
+            计薪业绩
             <span v-if="detailAdjusted" class="amount-strike">¥{{ formatAmount(detailApp.originalExpectedConvertedAmount) }}</span>
             <span v-if="detailAdjusted" class="amount-arrow">→</span>
             <span class="amount" :class="deltaClass(detailApp.expectedConvertedAmount, detailApp.originalExpectedConvertedAmount) || 'amount-ink'">¥{{ formatAmount(detailApp.expectedConvertedAmount) }}</span>
@@ -697,7 +697,7 @@ const summaryAmount = computed(() => {
   return s != null && s !== '' ? Number(s) : applyList.value.reduce((s, r) => s + num(r.receivedAmount), 0);
 });
 
-// 汇总条「新签合计」及折算后合计：后端全量汇总（同查询条件、跨页）；实收不做折算
+// 汇总条「新签合计」及计薪业绩合计：后端全量汇总（同查询条件、跨页）；实收不做折算
 const summaryExpectedAmount = computed(() => num(pageSummary.value?.totalExpectedAmount));
 const summaryExpectedConvertedAmount = computed(() => num(pageSummary.value?.totalExpectedConvertedAmount));
 /** 汇总条月份标注：实收合计＝所选期间（实收月）单据合计；新签合计＝同条件下的应收合计；未选期间标注「全期间」 */
@@ -1238,7 +1238,7 @@ onMounted(async () => {
   }
 }
 
-/* 折算后金额列：中性色（不加红绿涨跌语义），与各业绩页口径一致 */
+/* 计薪业绩金额列：中性色（不加红绿涨跌语义），与各业绩页口径一致 */
 .amount-ink {
   color: #303133;
   font-weight: 500;
@@ -1284,7 +1284,7 @@ onMounted(async () => {
   margin: 0 4px;
   color: #c0c4cc;
 }
-/* 详情「应收合计」右侧的折算后内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
+/* 详情「应收合计」右侧的计薪业绩内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
 .converted-inline {
   margin-left: 10px;
   font-size: 13px;

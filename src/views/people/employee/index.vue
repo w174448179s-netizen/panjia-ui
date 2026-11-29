@@ -24,9 +24,10 @@
         <el-form-item label="门店/组别" prop="deptId">
           <PanjiaDeptSelect
             v-model="queryParams.deptId"
-            :scope="false"
+            :placeholder="deptLocked ? '本部门' : '全部门店/组别'"
+            :clearable="!deptLocked"
             width="220px"
-            placeholder="请选择门店/组别"
+            @change="handleQuery"
           />
         </el-form-item>
         <el-form-item label="职位" prop="postName">
@@ -109,7 +110,7 @@
               导入员工
             </el-button>
             <el-button
-              v-hasPermi="['people:employee:list']"
+              v-hasPermi="['people:employee:export']"
               type="primary"
               plain
               icon="Download"
@@ -228,7 +229,7 @@
           </template>
         </el-table-column>
         <el-table-column label="入职日期" align="center" prop="hireDate" width="110" />
-        <el-table-column label="操作" align="center" width="160" fixed="right" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="210" fixed="right" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="详情/变更记录" placement="top">
               <el-button link type="primary" icon="View" @click="handleDetail(scope.row as Employee)"></el-button>
@@ -240,6 +241,15 @@
                 type="primary"
                 icon="Edit"
                 @click="handleUpdate(scope.row as Employee)"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="重置查询密码（工资/合同）" placement="top">
+              <el-button
+                v-hasPermi="['people:employee:edit']"
+                link
+                type="warning"
+                icon="Key"
+                @click="handleResetQueryPassword(scope.row as Employee)"
               ></el-button>
             </el-tooltip>
           </template>
@@ -867,6 +877,7 @@ import type {
   VirtualEmployeeCandidate
 } from '@/api/panjia/types';
 import PanjiaDeptSelect from '@/components/PanjiaDeptSelect/index.vue';
+import { useDeptScope } from '@/hooks/useDeptScope';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
 import { UploadFilled, Document } from '@element-plus/icons-vue';
@@ -890,6 +901,9 @@ const CONTRACT_TYPE_LABELS: Record<string, string> = {
 const contractTypeLabel = (type: string) => CONTRACT_TYPE_LABELS[type] ?? type;
 
 // ==================== 列表 ====================
+// 门店/组别筛选：全系统统一数据权限口径（useDeptScope：默认本部门、树裁剪为子树、不可清空）
+const { deptLocked, defaultDeptId } = useDeptScope();
+
 /** 默认展示状态：离职默认不显示，需主动勾选「离职」才可见 */
 const DEFAULT_STATUS = ['ACTIVE', 'PARTTIME', 'PENDING'];
 const loading = ref(false);
@@ -902,7 +916,7 @@ const queryParams = reactive({
   pageSize: 10,
   employeeCode: '',
   employeeName: '',
-  deptId: undefined as string | undefined,
+  deptId: defaultDeptId(),
   postName: '',
   status: [...DEFAULT_STATUS] as string[],
   gender: '',
@@ -936,7 +950,8 @@ const handleQuery = () => {
 
 const resetQuery = () => {
   queryFormRef.value?.resetFields();
-  queryParams.deptId = undefined;
+  // 受限角色（店长/总监）重置回本部门默认值，不能清空为"全部"
+  queryParams.deptId = defaultDeptId();
   queryParams.postName = '';
   queryParams.status = [...DEFAULT_STATUS];
   queryParams.gender = '';
@@ -1082,6 +1097,19 @@ const handleUpdate = async (row: Employee) => {
   formDialog.isEdit = true;
   formDialog.title = '修改员工';
   formDialog.visible = true;
+};
+
+/** 重置工资/合同查询密码：清空后员工下次进入查询页需重新设置 */
+const handleResetQueryPassword = async (row: Employee) => {
+  try {
+    await modal.confirm(
+      `确认重置「${row.employeeName}」的工资/合同查询密码？重置后该员工首次进入查询页需重新设置密码。`
+    );
+  } catch {
+    return;
+  }
+  await employeeApi.resetQueryPassword(row.employeeId);
+  modal.msgSuccess('查询密码已重置');
 };
 
 const submitForm = () => {

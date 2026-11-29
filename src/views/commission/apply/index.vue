@@ -68,7 +68,7 @@
         <div class="summary-right">
           <span class="summary-amount">
             结佣合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
             <span class="summary-sep">｜</span>
             实收合计：<b>{{ formatAmount(summary.totalReceivedAmount) }}</b>
             <template v-if="num(summary.totalReceivedNetAmount) !== num(summary.totalReceivedAmount)">
@@ -76,7 +76,7 @@
             </template>
             <span class="summary-sep">｜</span>
             新签合计：<b>{{ formatAmount(summary.totalExpectedAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
           </span>
           <el-button v-if="checkPermi(['commission:apply:add'])" type="primary" icon="Plus" @click="openBatchApply">
             批量发起{{ selectedRows.length > 0 ? `(${selectedRows.length})` : '' }}
@@ -141,7 +141,7 @@
             <span v-else class="amount amount-red">¥{{ formatAmount(row.amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="150">
+        <el-table-column label="计薪业绩" align="right" width="150">
           <template #default="{ row }">
             <span class="amount amount-ink">¥{{ formatAmount(row.convertedAmount) }}</span>
           </template>
@@ -366,7 +366,7 @@
           ｜实收净额：<b :class="{ 'detail-net-negative': detailReceivedNet < 0 }">{{ formatAmount(detailReceivedNet) }}</b>
           <span v-if="detailReceivedMismatch" class="detail-warning">（实收明细与行值不一致）</span>
           <template v-if="detailConvertedTotal !== null">
-            ｜折算后：<b :class="{ 'amount-negative': detailConvertedTotal < 0 }">{{ formatAmount(detailConvertedTotal) }}</b>
+            ｜计薪业绩：<b :class="{ 'amount-negative': detailConvertedTotal < 0 }">{{ formatAmount(detailConvertedTotal) }}</b>
           </template>
         </span>
       </div>
@@ -437,7 +437,7 @@
             <span v-else :class="['amount', num(row.amount) < 0 ? 'amount-negative' : 'amount-ink']">{{ formatAmount(row.amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="120">
+        <el-table-column label="计薪业绩" align="right" width="120">
           <template #default="{ row }">
             <span :class="['amount', num(row.convertedAmount) < 0 ? 'amount-negative' : 'amount-ink']">{{ formatAmount(row.convertedAmount) }}</span>
           </template>

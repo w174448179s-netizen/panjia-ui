@@ -104,7 +104,7 @@
           >批量提交实收（{{ selectedRows.length }}）</el-button>
           <span class="summary-amount">
             金额合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
           </span>
         </div>
       </div>
@@ -157,7 +157,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="170">
+        <el-table-column label="计薪业绩" align="right" width="170">
           <template #default="scope">
             <template v-if="isAdjusted(scope.row)">
               <span class="amount-strike">{{ formatAmount(scope.row.originalConvertedAmount) }}</span>
@@ -270,7 +270,7 @@
             <span class="summary-arrow">→</span>
             <b :class="deltaClass(detailSummary.totalAmount, detailSummary.totalOriginalAmount)">{{ formatAmount(detailSummary.totalAmount) }}</b>
             <span class="summary-sep">|</span>
-            折算后：
+            计薪业绩：
             <b class="summary-struck">{{ formatAmount(detailSummary.totalOriginalConvertedAmount) }}</b>
             <span class="summary-arrow">→</span>
             <b :class="deltaClass(detailSummary.totalConvertedAmount, detailSummary.totalOriginalConvertedAmount)">{{ formatAmount(detailSummary.totalConvertedAmount) }}</b>
@@ -279,7 +279,7 @@
             新签业绩合计：
             <b :class="{ 'amount-negative': detailSummary.totalAmount < 0 }">{{ formatAmount(detailSummary.totalAmount) }}</b>
             <span class="summary-sep">|</span>
-            折算后：
+            计薪业绩：
             <b :class="{ 'amount-negative': detailSummary.totalConvertedAmount < 0 }">{{ formatAmount(detailSummary.totalConvertedAmount) }}</b>
           </template>
         </span>
@@ -348,7 +348,7 @@
             <span v-else class="amount-original">{{ formatAmount(scope.row.amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="180">
+        <el-table-column label="计薪业绩" align="right" width="180">
           <template #default="scope">
             <template v-if="isAdjusted(scope.row)">
               <span class="amount-strike">{{ formatAmount(scope.row.originalConvertedAmount) }}</span>

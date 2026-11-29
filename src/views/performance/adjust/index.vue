@@ -129,7 +129,7 @@
               <div v-if="isContractPerfAdjust(scope.row)" class="cell-sub">合同总额</div>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="130">
+          <el-table-column label="计薪业绩" align="right" width="130">
             <template #default="scope">
               <span class="amount-ink">{{ formatOrigin(scope.row.convertedOriginalAmount) }}</span>
             </template>
@@ -154,7 +154,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="130">
+          <el-table-column label="计薪业绩" align="right" width="130">
             <template #default="scope">
               <span class="amount-ink">{{ formatOrigin(scope.row.convertedTargetAmount) }}</span>
             </template>

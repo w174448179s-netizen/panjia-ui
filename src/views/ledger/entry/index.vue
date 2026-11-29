@@ -43,9 +43,9 @@
         <el-button type="primary" icon="Plus" v-hasPermi="['ledger:entry:add']" @click="handleAdd">
           新增录入
         </el-button>
-        <el-button icon="Upload" v-hasPermi="['ledger:entry:add']" @click="openImport">导入</el-button>
-        <el-button icon="Download" v-hasPermi="['ledger:entry:list']" @click="handleExport">导出</el-button>
-        <el-button icon="Document" v-hasPermi="['ledger:entry:list']" @click="handleDownloadTemplate">
+        <el-button icon="Upload" v-hasPermi="['ledger:entry:import']" @click="openImport">导入</el-button>
+        <el-button icon="Download" v-hasPermi="['ledger:entry:export']" @click="handleExport">导出</el-button>
+        <el-button icon="Document" v-hasPermi="['ledger:entry:template']" @click="handleDownloadTemplate">
           下载模板
         </el-button>
       </div>

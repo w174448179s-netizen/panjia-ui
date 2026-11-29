@@ -14,11 +14,11 @@
         <el-descriptions-item label="发起人">{{ applicantName(detail.applicantName, detail.applicantId) }}</el-descriptions-item>
         <el-descriptions-item label="审批人">{{ detail.approverName || '—' }}</el-descriptions-item>
         <el-descriptions-item label="审批时间">{{ formatDateTime(detail.approveTime) }}</el-descriptions-item>
-        <!-- 结佣合计（折算后同值） -->
+        <!-- 结佣合计（计薪业绩同值） -->
         <el-descriptions-item label="结佣合计">
           <span class="amount amount-red">¥{{ formatAmount(detail.totalAmount) }}</span>
           <span class="converted-inline">
-            折算后
+            计薪业绩
             <span class="amount amount-ink">¥{{ formatAmount(totalConvertedAmount) }}</span>
           </span>
         </el-descriptions-item>
@@ -54,7 +54,7 @@
             ¥{{ formatAmount(displayReceivedAmount) }}
           </span>
         </el-descriptions-item>
-        <!-- 新签合计（应收业绩）：有调整时展示「原值 → 调整后值」，折算后同形式 -->
+        <!-- 新签合计（应收业绩）：有调整时展示「原值 → 调整后值」，计薪业绩同形式 -->
         <el-descriptions-item label="新签合计">
           <template v-if="detailAdjusted">
             <span class="amount-strike">¥{{ formatAmount(detail.originalExpectedAmount) }}</span>
@@ -65,7 +65,7 @@
             <span class="amount amount-red">¥{{ formatAmount(totalExpectedAmount) }}</span>
           </template>
           <span class="converted-inline">
-            折算后
+            计薪业绩
             <span v-if="detailAdjusted" class="amount-strike">¥{{ formatAmount(totalOriginalExpectedConvertedAmount) }}</span>
             <span v-if="detailAdjusted" class="amount-arrow">→</span>
             <span class="amount amount-ink">¥{{ formatAmount(totalExpectedConvertedAmount) }}</span>
@@ -164,7 +164,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="折算后" align="right" width="190">
+          <el-table-column label="计薪业绩" align="right" width="190">
             <template #default="scope">
               <span class="amount amount-ink">¥{{ formatAmount(scope.row.convertedAmount) }}</span>
             </template>
@@ -188,7 +188,7 @@
               <div v-if="scope.row.expectPeriod" class="text-muted text-xs">{{ scope.row.expectPeriod }}</div>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="180">
+          <el-table-column label="计薪业绩" align="right" width="180">
             <template #default="scope">
               <template v-if="isAdjusted(scope.row)">
                 <span class="amount-strike">¥{{ formatAmount(scope.row.originalConvertedAmount) }}</span>
@@ -230,11 +230,11 @@ const items = ref<CommissionItemDetail[]>([]);
 
 const { load: loadEmployees, name: employeeName } = useEmployeeMap();
 
-/** 头部「折算后合计」：按明细逐行折算后金额求和，与表格同源，避免合计与明细对不上 */
+/** 头部「计薪业绩合计」：按明细逐行计薪业绩金额求和，与表格同源，避免合计与明细对不上 */
 const totalConvertedAmount = computed(() => items.value.reduce((s, it) => s + num(it.convertedAmount), 0));
 const totalExpectedConvertedAmount = computed(() => items.value.reduce((s, it) => s + num(it.expectedConvertedAmount), 0));
 /** 头部「新签合计」：同样按明细行 expectedAmount 求和——退单 TD 冲减单的申请单快照为 0，
- *  若用快照会出现「新签合计 0 但折算后 -420.34」的自相矛盾 */
+ *  若用快照会出现「新签合计 0 但计薪业绩 -420.34」的自相矛盾 */
 const totalExpectedAmount = computed(() => items.value.reduce((s, it) => s + num(it.expectedAmount), 0));
 /**
  * 实收合计取后端下发的「本单合同级窗口实收」（与结佣列表行同源同口径）。
@@ -294,7 +294,7 @@ const isDisplayReceivedAdjusted = computed(() => {
 const isRealAdjusted = (
   row: { receivedAmount?: number | string | null; originalReceivedAmount?: number | string | null } | null | undefined,
 ): boolean => !!row && row.originalReceivedAmount != null && num(row.receivedAmount) !== num(row.originalReceivedAmount);
-/** 调整前应收的折算后合计：与明细列同源，供「应收合计」展示「原折算 → 调整后折算」 */
+/** 调整前应收的计薪业绩合计：与明细列同源，供「应收合计」展示「原折算 → 调整后折算」 */
 const totalOriginalExpectedConvertedAmount = computed(() =>
   items.value.reduce((s, it) => s + num(it.originalConvertedAmount), 0));
 
@@ -486,7 +486,7 @@ onMounted(loadDetail);
   margin: 0 4px;
   color: #c0c4cc;
 }
-/* 应收合计右侧的折算后内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
+/* 应收合计右侧的计薪业绩内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
 .converted-inline {
   margin-left: 10px;
   font-size: 13px;

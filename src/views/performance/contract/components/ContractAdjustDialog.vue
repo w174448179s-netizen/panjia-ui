@@ -100,7 +100,7 @@
           <span class="form-hint">录入差额自动算出调整后合计</span>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">折算后</span>
+          <span class="summary-label">计薪业绩</span>
           <b class="summary-struck">{{ formatAmount(originalConvertedTotal) }}</b>
           <span class="summary-arrow">→</span>
           <b>{{ formatAmount(targetConvertedTotal) }}</b>
@@ -191,7 +191,7 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="折算后（自动）" width="120" align="right">
+        <el-table-column label="计薪业绩（自动）" width="120" align="right">
           <template #default="{ row }">
             {{ row.targetAmount != null && row.factor ? formatAmount(round2(row.targetAmount * row.factor)) : '—' }}
           </template>
@@ -294,7 +294,7 @@ interface EditRow {
   deptPath?: string;
   roleType?: string;
   amount: number;                 // 当前业绩（原值）
-  convertedOriginal: number;      // 当前折算后金额（原值）
+  convertedOriginal: number;      // 当前计薪业绩金额（原值）
   factor?: number;                // 折算系数（折算列自动计算用）
   targetAmount: number | null;    // 调整后业绩（可编辑）
   deltaInput?: number | null;     // 调整金额（可编辑，与 targetAmount 双向联动）
@@ -451,7 +451,7 @@ function handleRowDelta(row: EditRow, v: number | null) {
 
 /** 增加角色人：表格末尾加一行，金额留空由用户手工录入（不自动扣减既有行） */
 function addMemberRow() {
-  // 折算因子沿用同合同既有行（同业务类型折算口径一致），保证新人行也能实时展示折算后金额
+  // 折算因子沿用同合同既有行（同业务类型折算口径一致），保证新人行也能实时展示计薪业绩金额
   const factor = existingRows.value.find(r => r.factor != null)?.factor;
   editRows.value.push({
     key: `new-${++keySeq}`,

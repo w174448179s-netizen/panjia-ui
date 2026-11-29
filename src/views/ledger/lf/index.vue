@@ -284,14 +284,24 @@
     <el-dialog v-model="importVisible" title="导入理房通流水" width="640px" destroy-on-close @closed="resetImport">
       <el-form label-width="100px">
         <el-form-item label="门店账户" required>
-          <el-select v-model="importAccountId" placeholder="请选择门店对公账户" filterable :disabled="importing" style="width: 100%">
-            <el-option
-              v-for="a in enabledAccounts"
-              :key="a.id"
-              :label="`${a.storeName}（${a.accountName}）`"
-              :value="a.id"
-            />
-          </el-select>
+          <div class="import-account-field">
+            <el-select v-model="importAccountId" placeholder="请选择门店对公账户" filterable :disabled="importing" style="width: 100%">
+              <el-option
+                v-for="a in enabledAccounts"
+                :key="a.id"
+                :label="`${a.storeName}（${a.accountName}）`"
+                :value="a.id"
+              />
+            </el-select>
+            <div v-if="selectedImportAccount" class="import-account-tip">
+              <template v-if="selectedImportAccount.filePrefix">
+                文件名需以 <code>{{ selectedImportAccount.filePrefix }}</code> 开头，系统按此前缀识别门店账户。
+              </template>
+              <span v-else class="import-account-tip-warning">
+                该账户未配置文件名前缀，请先在「理房通账户配置」中补充后再导入。
+              </span>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item label="流水文件" required>
           <el-upload
@@ -620,6 +630,11 @@ const importFile = ref<File | null>(null);
 const importAccountId = ref<string | number | null>(null);
 const importResult = ref<LfImportResult | null>(null);
 const pageDestroyed = ref(false);
+
+const selectedImportAccount = computed(() => {
+  if (!importAccountId.value) return null;
+  return accounts.value.find((a) => String(a.id) === String(importAccountId.value)) || null;
+});
 
 const importResultTitle = computed(() => {
   const status = importResult.value?.status;
@@ -1099,6 +1114,31 @@ onBeforeUnmount(() => {
 .lf-pagination {
   margin-top: 12px;
   justify-content: flex-end;
+}
+
+.import-account-field {
+  width: 100%;
+}
+
+.import-account-tip {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #909399;
+}
+
+.import-account-tip code {
+  padding: 1px 6px;
+  background: #f4f4f5;
+  border: 1px solid #e4e7ed;
+  border-radius: 3px;
+  color: #409eff;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12px;
+}
+
+.import-account-tip-warning {
+  color: #e6a23c;
 }
 
 .import-result {

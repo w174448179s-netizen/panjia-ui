@@ -52,6 +52,9 @@
           <el-button v-if="hasPassword" type="primary" size="large" :loading="pwdLoading" @click="onPwdConfirm">解锁</el-button>
           <el-button v-else type="primary" size="large" :loading="pwdLoading" @click="onPwdConfirm">确认设置</el-button>
         </template>
+        <div class="pwd-footer-tip" v-if="hasPassword">
+          忘记密码？请联系管理员在「员工管理」中重置查询密码
+        </div>
       </el-dialog>
     </template>
 
@@ -329,6 +332,7 @@ const handlePrint = async (row: Contract) => {
 .lock-title { font-size: 18px; font-weight: 600; margin-top: 18px; color: #303133; }
 .lock-desc { font-size: 14px; color: #909399; margin-top: 8px; }
 .lock-tip { font-size: 12px; color: #c0c4cc; margin-top: 12px; }
+.pwd-footer-tip { text-align: center; margin-top: 4px; font-size: 12px; color: #909399; }
 
 /* 已解锁态 */
 .header-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }

@@ -44,6 +44,10 @@ export interface PayrollDetail {
   mentorBonus: number;
   bonus: number;
   otherIncome: number;
+  /** 当期已审批的其他收入逐笔记录（查询时组装，用于工资构成说明） */
+  otherIncomeItems?: ManualItem[];
+  /** 当期已审批的其他支出逐笔记录（查询时组装，用于工资构成说明） */
+  otherDeductItems?: ManualItem[];
   socialFee: number;
   housingFund: number;
   attendanceFee: number;

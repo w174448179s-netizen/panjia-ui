@@ -101,13 +101,13 @@
             共 <b>{{ summary.contractCount }}</b> 个合同 ·
             新签合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalExpectAmount) }}</b><span
               class="summary-sub"
-            >（折算后 {{ formatMoney(summary.totalExpectConvertedAmount) }}）</span>
+            >（计薪业绩 {{ formatMoney(summary.totalExpectConvertedAmount) }}）</span>
             <template v-if="canSeeRealAmount">
                · 实收合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalRealAmount) }}</b>
             </template>
              · 结佣合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalCommissionAmount) }}</b><span
               class="summary-sub"
-            >（折算后 {{ formatMoney(summary.totalCommissionConvertedAmount) }}）</span>
+            >（计薪业绩 {{ formatMoney(summary.totalCommissionConvertedAmount) }}）</span>
             <span class="summary-hint">｜合计按各指标归属月统计</span>
           </span>
         </div>
@@ -159,7 +159,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="190">
+          <el-table-column label="计薪业绩" align="right" width="190">
             <template #default="{ row }">
               <template v-if="isExpectAdjusted(row)">
                 <span class="amount-strike">{{ formatMoney(row.originalExpectConvertedAmount) }}</span>
@@ -212,7 +212,7 @@
               <span v-else class="amount-gray">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="120">
+          <el-table-column label="计薪业绩" align="right" width="120">
             <template #default="{ row }">
               <span v-if="row.commissionConvertedAmount != null" class="amount-ink">{{ formatMoney(row.commissionConvertedAmount) }}</span>
               <span v-else class="amount-gray">—</span>
@@ -261,7 +261,7 @@
         <el-descriptions-item label="物业地址" :span="3">{{ detailDialog.row.propertyAddress || '—' }}</el-descriptions-item>
         <el-descriptions-item label="签约/认购时间">{{ formatDate(detailDialog.row.signDate) }}</el-descriptions-item>
         <el-descriptions-item label="最近期间">{{ detailDialog.row.period }}</el-descriptions-item>
-        <!-- 新签业绩：已调整时展示「原值 → 调整后业绩」，折算后同形式（同实收明细） -->
+        <!-- 新签业绩：已调整时展示「原值 → 调整后业绩」，计薪业绩同形式（同实收明细） -->
         <el-descriptions-item label="新签业绩">
           <template v-if="detailRowAdjusted">
             <span class="amount-strike">{{ formatMoney(detailDialog.row.expectOriginalAmount) }}</span>
@@ -270,7 +270,7 @@
           </template>
           <span v-else class="amount-red">{{ formatMoney(detailDialog.row.expectAmount) }}</span>
           <span class="converted-inline">
-            折算后
+            计薪业绩
             <span v-if="detailRowAdjusted" class="amount-strike">{{ formatMoney(detailDialog.row.originalExpectConvertedAmount) }}</span>
             <span v-if="detailRowAdjusted" class="amount-arrow">→</span>
             <span class="amount-ink">{{ formatMoney(detailDialog.row.expectConvertedAmount) }}</span>
@@ -305,7 +305,7 @@
         <el-descriptions-item label="结佣业绩">
           <span v-if="detailDialog.row.commissionAmount != null" class="amount-red">{{ formatMoney(detailDialog.row.commissionAmount) }}</span>
           <span v-else class="amount-gray">—</span>
-          <span v-if="detailDialog.row.commissionConvertedAmount != null" class="amount-gray" style="margin-left: 8px">折算后 {{ formatMoney(detailDialog.row.commissionConvertedAmount) }}</span>
+          <span v-if="detailDialog.row.commissionConvertedAmount != null" class="amount-gray" style="margin-left: 8px">计薪业绩 {{ formatMoney(detailDialog.row.commissionConvertedAmount) }}</span>
         </el-descriptions-item>
       </el-descriptions>
 
@@ -323,7 +323,7 @@
             <span class="summary-arrow">→</span>
             <b class="amount-red">{{ formatMoney(detailSummary.totalExpect) }}</b>
             <span class="summary-sep">|</span>
-            折算后：
+            计薪业绩：
             <b class="summary-struck">{{ formatMoney(detailSummary.totalExpectOriginalConverted) }}</b>
             <span class="summary-arrow">→</span>
             <b class="amount-ink">{{ formatMoney(detailSummary.totalExpectConverted) }}</b>
@@ -331,7 +331,7 @@
           <template v-else>
             新签业绩合计：<b class="amount-red">{{ formatMoney(detailSummary.totalExpect) }}</b>
             <span class="summary-sep">|</span>
-            折算后：<b class="amount-ink">{{ formatMoney(detailSummary.totalExpectConverted) }}</b>
+            计薪业绩：<b class="amount-ink">{{ formatMoney(detailSummary.totalExpectConverted) }}</b>
           </template>
           <span v-if="canSeeRealAmount" class="summary-sep">|</span>
           <template v-if="canSeeRealAmount">
@@ -370,7 +370,7 @@
         <el-table-column label="签约/认购时间" align="center" width="160">
           <template #default="{ row }">{{ formatDate(row.businessDate) }}</template>
         </el-table-column>
-        <!-- 新签业绩：已调整时在该行展示「原值 → 调整后业绩」，折算后同形式；加人调整的新人行带「新签调整」标记 -->
+        <!-- 新签业绩：已调整时在该行展示「原值 → 调整后业绩」，计薪业绩同形式；加人调整的新人行带「新签调整」标记 -->
         <el-table-column label="新签业绩" align="right" width="200">
           <template #default="{ row }">
             <span v-if="row.unmatchedReal" class="amount-gray">—</span>
@@ -383,7 +383,7 @@
             <el-tag v-if="row.manualAdjust" type="warning" size="small" effect="plain" class="adjust-tag">新签调整</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="180">
+        <el-table-column label="计薪业绩" align="right" width="180">
           <template #default="{ row }">
             <span v-if="row.unmatchedReal" class="amount-gray">—</span>
             <template v-else-if="isRowAdjusted(row)">
@@ -863,7 +863,7 @@ onBeforeUnmount(() => {
   margin: 0 4px;
   color: #c0c4cc;
 }
-/* 详情摘要「新签业绩」右侧的折算后内联段：灰字标签 + 值，与左侧同一格并排 */
+/* 详情摘要「新签业绩」右侧的计薪业绩内联段：灰字标签 + 值，与左侧同一格并排 */
 .converted-inline {
   margin-left: 10px;
   font-size: 13px;

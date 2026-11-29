@@ -46,6 +46,10 @@ export const employeeApi = {
   adjustFactDate(employeeId: string | number, factTypes: string[], newDate: string) {
     return panjiaRequest.post<number>(`/people/employee/${employeeId}/adjust-fact-date`, { factTypes, newDate });
   },
+  /** 重置工资/合同查询密码（清空后员工首次进入查询页需重新设置） */
+  resetQueryPassword(employeeId: string | number) {
+    return panjiaRequest.post<void>(`/people/employee/${employeeId}/reset-query-password`);
+  },
   /** 岗位选项（职位多选下拉） */
   postOptions() {
     return panjiaRequest.get<PostOption[]>('/people/employee/postOptions');

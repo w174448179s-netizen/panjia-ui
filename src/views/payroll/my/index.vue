@@ -50,16 +50,6 @@
               @keyup.enter="onPwdConfirm"
             />
           </el-form-item>
-          <el-form-item v-if="hasPassword" prop="newPassword" v-show="resetMode">
-            <el-input
-              v-model="pwdForm.newPassword"
-              type="password"
-              placeholder="新密码（至少4位）"
-              show-password
-              size="large"
-              clearable
-            />
-          </el-form-item>
         </el-form>
         <template #footer>
           <el-button v-if="hasPassword" type="primary" size="large" :loading="pwdLoading" @click="onPwdConfirm">
@@ -70,7 +60,7 @@
           </el-button>
         </template>
         <div class="pwd-footer-tip" v-if="hasPassword">
-          <el-button link type="primary" size="small" @click="resetMode = true">忘记密码？联系管理员重置</el-button>
+          <span>忘记密码？请联系管理员在「员工管理」中重置查询密码</span>
         </div>
       </el-dialog>
     </template>
@@ -202,13 +192,11 @@ const verified = ref(false);
 const hasPassword = ref<boolean | null>(null); // null=未检测
 const pwdDialogVisible = ref(true);
 const pwdLoading = ref(false);
-const resetMode = ref(false);
 const pwdFormRef = ref<FormInstance>();
 
 const pwdForm = reactive({
   password: '',
   confirmPassword: '',
-  newPassword: '',
 });
 
 const pwdRules = computed<FormRules>(() => ({
@@ -306,8 +294,6 @@ const lockNow = () => {
   // 重置密码表单
   pwdForm.password = '';
   pwdForm.confirmPassword = '';
-  pwdForm.newPassword = '';
-  resetMode.value = false;
   pwdDialogVisible.value = true;
 };
 
@@ -395,7 +381,7 @@ const onAck = async () => {
 .lock-wrapper { text-align: center; color: #606266; }
 .lock-title { font-size: 18px; font-weight: 600; margin-top: 18px; color: #303133; }
 .lock-desc { font-size: 14px; color: #909399; margin-top: 8px; }
-.pwd-footer-tip { text-align: center; margin-top: 4px; }
+.pwd-footer-tip { text-align: center; margin-top: 4px; font-size: 12px; color: #909399; }
 
 /* 已解锁态 */
 .unlock-hint { margin-right: 4px; display: inline-flex; align-items: center; gap: 3px; }

@@ -9,6 +9,9 @@
       <button type="button" :disabled="submitting" @click="submitPassword">
         {{ submitting ? '处理中…' : stage === 'needSet' ? '设置并查询' : '验证并查询' }}
       </button>
+      <p v-if="stage === 'needVerify'" style="margin: 12px 0 0; font-size: 12px; color: #909399">
+        忘记密码？请联系管理员在「员工管理」中重置查询密码
+      </p>
     </div>
 
     <template v-else>
