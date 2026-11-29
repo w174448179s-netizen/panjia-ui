@@ -772,10 +772,11 @@ const getList = async () => {
       .map((row) => row.contractNo)
       .filter((no): no is string => !!no)));
     refundedMap.value = {};
-    if (contractNos.length) {
+    // 无 perf:refund:list 权限（如店长）时不调用，避免 403 弹错；已退单标记不展示
+    if (contractNos.length && checkPermi(['perf:refund:list'])) {
       try {
         refundedMap.value = (await perfRefundApi.refundedPeriods(contractNos)).data ?? {};
-      } catch { /* 无 perf:refund:list 权限时不展示标记 */ }
+      } catch { /* 接口异常时不展示标记 */ }
     }
   } catch {
     applyList.value = [];
