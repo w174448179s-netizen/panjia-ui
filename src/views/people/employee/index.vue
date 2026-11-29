@@ -892,6 +892,7 @@ import PanjiaDeptSelect from '@/components/PanjiaDeptSelect/index.vue';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
 import { UploadFilled, Document } from '@element-plus/icons-vue';
 import type { UploadFile } from 'element-plus';
 
@@ -981,12 +982,19 @@ const expiringRows = computed(() => expiringList.value.filter((i) => !i.expired)
 const expiredCount = computed(() => expiredRows.value.length);
 const expiringCount = computed(() => expiringRows.value.length);
 
+/** 合同到期提醒依赖 people:contract:list；无该权限的角色（如店长/财务）跳过调用，避免 403 弹错 */
+const canContractExpiring = computed(() => checkPermi(['people:contract:list']));
+
 const loadExpiring = async () => {
+  if (!canContractExpiring.value) {
+    expiringList.value = [];
+    return;
+  }
   try {
     const res = await contractApi.expiring();
     expiringList.value = res.data ?? [];
   } catch (e) {
-    // 无 people:contract:list 权限（如店长）时静默忽略，提醒条不展示
+    // 兜底：接口异常时静默忽略，提醒条不展示，不影响主列表
     expiringList.value = [];
   }
 };
