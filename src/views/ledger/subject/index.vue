@@ -109,7 +109,8 @@
             <el-option label="工资应发自动（人工成本）" value="PAYROLL_GROSS" />
             <el-option label="社保费用自动（人工成本）" value="PAYROLL_SOCIAL" />
             <el-option label="商业保险自动（人工成本）" value="PAYROLL_COMMERCIAL_INSURANCE" />
-            <el-option label="宿舍费自动（人工成本）" value="PAYROLL_DORMITORY" />
+            <el-option label="员工宿舍费用自动（门店成本）" value="PAYROLL_DORMITORY" />
+            <el-option label="宿舍收入自动（天街地产）" value="PAYROLL_DORMITORY_INCOME" />
           </el-select>
           <div class="form-tip">
             自动取数科目必须是末级科目，且不能再新增子级或手工录入。
@@ -184,7 +185,8 @@ const dataSourceLabel = (value?: string) => {
   if (value === 'PAYROLL_GROSS') return '工资应发自动';
   if (value === 'PAYROLL_SOCIAL') return '社保费用自动';
   if (value === 'PAYROLL_COMMERCIAL_INSURANCE') return '商业保险自动';
-  if (value === 'PAYROLL_DORMITORY') return '宿舍费自动';
+  if (value === 'PAYROLL_DORMITORY') return '员工宿舍费用自动';
+  if (value === 'PAYROLL_DORMITORY_INCOME') return '宿舍收入自动';
   return '手工录入';
 };
 

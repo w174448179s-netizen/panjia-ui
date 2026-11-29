@@ -189,7 +189,7 @@ export const SHEET_CONFIGS: Record<PayrollRole, SheetConfig> = {
   MANAGER: {
     name: '店长工资',
     heads: [
-      '门店', '姓名', '职级', '{period}月新签团队业绩', '社保扣减标准', '计缴参保人数',
+      '门店', '姓名', '职级', '{period}月新签团队业绩', '社保基数', '计缴参保人数',
       '社保业绩扣款', '新签与结佣差额', '团队计薪业绩', '提成比例', '团队提成金额',
       '当月个人新签业绩提成', '合计', '保底', '补足8000部分', '保底推导', '其他扣款', '店长工资',
     ],
@@ -206,9 +206,9 @@ export const SHEET_CONFIGS: Record<PayrollRole, SheetConfig> = {
         r.employeeName || '',
         r.levelCode || '',
         num(newSign),
-        num(standard),                     // 社保扣减标准（元/人/月，门店配置）
+        num(standard),                     // 社保基数（元/人/月，门店配置）
         insuredCount,                      // 计缴参保人数
-        neg(social),                       // 社保业绩扣款 = 标准 × 人数（展示负号）
+        neg(social),                       // 社保业绩扣款 = 社保基数 × 人数（展示负号）
         neg(diff),                         // 新签与结佣差额（门店月度配置，直接扣减）
         num(newSign - social - diff),      // 团队计薪业绩 = 新签 - 社保扣款 - 差额
         r.teamRate != null ? ratePercent(r.teamRate) : '',

@@ -191,7 +191,7 @@
             <el-table-column label="新签团队业绩" prop="deptNewSignTotal" width="120" align="right">
               <template #default="{ row }">{{ num(row.deptNewSignTotal) }}</template>
             </el-table-column>
-            <el-table-column label="社保扣减标准" width="120" align="right">
+            <el-table-column label="社保基数" width="120" align="right">
               <template #default="{ row }">{{ num(row.deptSocialStandard) }}</template>
             </el-table-column>
             <el-table-column label="参保人数" prop="deptInsuredCount" width="80" align="center">

@@ -307,14 +307,6 @@
               />
             </template>
           </el-table-column>
-          <el-table-column label="社保扣减标准（元/人/月）" width="240" align="center">
-            <template #default="{ row }">
-              <el-input-number
-                v-model="socialRows[String(row.deptId)].standard"
-                :min="0" :precision="2" :controls="false" placeholder="未配置按0" style="width:180px"
-              />
-            </template>
-          </el-table-column>
           <el-table-column label="商业保险标准（元/人/月）" width="240" align="center">
             <template #default="{ row }">
               <el-input-number
@@ -366,11 +358,6 @@
             <el-table-column label="社保基数（元/月）" width="220" align="center">
               <template #default="{ row }">
                 <el-input-number v-model="row.baseSocial" :min="0" :precision="2" :controls="false" style="width:180px" />
-              </template>
-            </el-table-column>
-            <el-table-column label="社保扣减标准（元/人/月）" width="240" align="center">
-              <template #default="{ row }">
-                <el-input-number v-model="row.standard" :min="0" :precision="2" :controls="false" style="width:180px" />
               </template>
             </el-table-column>
             <el-table-column label="商业保险标准（元/人/月）" width="240" align="center">
@@ -894,12 +881,11 @@ const saveConversion = async () => {
   load();
 };
 
-// ==================== 门店社保标准（DEPT 政策 socialStandard） ====================
+// ==================== 门店配置（DEPT 政策：社保基数 / 商业保险 / 宿舍费） ====================
 const storeList = ref<StoreDept[]>([]);
 const socialSaving = ref(false);
 /** deptId(字符串) → 当前版本编辑行；调整生效日默认当月，保存时生成新版本，保留历史口径 */
 interface SocialRow {
-  standard: number | null;
   commercialStandard: number | null;
   dormStandard: number | null;
   baseSocial: number | null;
@@ -908,7 +894,6 @@ interface SocialRow {
 }
 interface SocialHistoryRow {
   id: number | string;
-  standard: number | null;
   commercialStandard: number | null;
   dormStandard: number | null;
   baseSocial: number | null;
@@ -938,13 +923,12 @@ const buildSocialRows = () => {
     // 生效日不回填旧版本日期；调标未另选日期时默认从当月开始，避免回溯影响历史月份。
     socialRows[key] = p
       ? {
-          standard: content.socialStandard ?? null,
           commercialStandard: content.commercialStandard ?? null,
           dormStandard: content.dormStandard ?? null,
           baseSocial: p.baseSocial ?? null,
           id: p.id,
         }
-      : { standard: null, commercialStandard: null, dormStandard: null, baseSocial: null };
+      : { commercialStandard: null, dormStandard: null, baseSocial: null };
   });
 };
 
@@ -960,13 +944,10 @@ const saveSocialStandards = async () => {
     for (const s of storeList.value) {
       const key = String(s.deptId);
       const row = socialRows[key];
-      if (!row || (row.standard == null && row.commercialStandard == null && row.dormStandard == null && row.baseSocial == null)) {
-        continue; // 各项均未填 = 不生成配置（社保回退全局基数，扣减标准按 0）
+      if (!row || (row.commercialStandard == null && row.dormStandard == null && row.baseSocial == null)) {
+        continue; // 各项均未填 = 不生成配置（社保回退全局基数）
       }
       const content: Record<string, number> = {};
-      if (row.standard != null) {
-        content.socialStandard = row.standard;
-      }
       if (row.commercialStandard != null) {
         content.commercialStandard = row.commercialStandard;
       }
@@ -1017,7 +998,6 @@ const openSocialHistory = (store: StoreDept) => {
       const content = safeParse(p.ruleContent);
       return {
         id: p.id,
-        standard: content.socialStandard ?? null,
         commercialStandard: content.commercialStandard ?? null,
         dormStandard: content.dormStandard ?? null,
         baseSocial: p.baseSocial ?? null,
@@ -1032,9 +1012,6 @@ const saveSocialHistory = async (row: SocialHistoryRow) => {
   socialHistorySaving.value = true;
   try {
     const content: Record<string, number> = {};
-    if (row.standard != null) {
-      content.socialStandard = row.standard;
-    }
     if (row.commercialStandard != null) {
       content.commercialStandard = row.commercialStandard;
     }
@@ -1075,7 +1052,8 @@ const loadMonthly = async () => {
   try {
     const cfgs = ((await payrollApi.deptMonthlyList(monthlyPeriod.value)) as any).data ?? [];
     const cfgMap = new Map<string, DeptMonthlyConfig>(cfgs.map((c: DeptMonthlyConfig) => [String(c.deptId), c]));
-    monthlyRows.value = storeList.value.map((s) => {
+    // 月度配置仅按业务组维护，门店/根部门（group=false）不参与
+    monthlyRows.value = storeList.value.filter((s) => s.group).map((s) => {
       const c = cfgMap.get(String(s.deptId));
       return {
         id: c?.id,

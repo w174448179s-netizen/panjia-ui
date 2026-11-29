@@ -92,9 +92,9 @@ export interface PayrollDetail {
   guaranteeCalcProcess?: string | null;
   /** 店长/总监 sheet：门店当月新签计薪业绩合计（折算后） */
   deptNewSignTotal?: number;
-  /** 店长/总监 sheet：门店社保业绩扣款（门店社保扣减标准 × 计缴参保人数） */
+  /** 店长/总监 sheet：门店社保业绩扣款（门店社保基数 × 计缴参保人数） */
   deptEmployerSocialTotal?: number;
-  /** 门店社保扣减标准（每人每月固定额，DEPT 政策 socialStandard） */
+  /** 门店社保基数（每人每月，DEPT 政策 baseSocial） */
   deptSocialStandard?: number;
   /** 门店计缴参保人数（非兼职+参保+个人社保比例>30%） */
   deptInsuredCount?: number;
@@ -181,6 +181,8 @@ export interface PerfScheme {
 export interface StoreDept {
   deptId: number | string;
   deptName: string;
+  /** 是否业务组（门店的子部门）；门店/根部门为 false。月度配置仅按业务组维护 */
+  group?: boolean;
 }
 
 /** 门店月度算薪配置（新签与结佣差额等，按门店×月份维护） */
