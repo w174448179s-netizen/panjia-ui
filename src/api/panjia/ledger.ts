@@ -102,6 +102,10 @@ export const ledgerApi = {
   listSubjects(direction?: LedgerDirection) {
     return unwrap<LedgerSubject[]>(panjiaRequest.get('/ledger/subject/list', { direction }));
   },
+  /** 科目下拉选项（录入页用，权限取 ledger:entry:list，不依赖科目配置管理权限） */
+  listSubjectOptions(direction?: LedgerDirection) {
+    return unwrap<LedgerSubject[]>(panjiaRequest.get('/ledger/subject/options', { direction }));
+  },
   createSubject(data: Partial<LedgerSubject>) {
     return unwrap<LedgerId>(panjiaRequest.post('/ledger/subject', data));
   },

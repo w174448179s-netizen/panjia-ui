@@ -348,7 +348,7 @@ function formatMoney(value?: number) {
 }
 
 async function loadSubjects() {
-  subjects.value = await ledgerApi.listSubjects();
+  subjects.value = await ledgerApi.listSubjectOptions();
 }
 
 async function loadEntries() {
