@@ -401,6 +401,7 @@ const userStore = useUserStore();
 const isBroker = computed(() => userStore.roles.includes('agent'));
 const canVoid = computed(() => checkPermi(['perf:fact:void']));
 const canSubmitReceived = computed(() => checkPermi(['perf:received:submit']));
+const canRefund = computed(() => checkPermi(['perf:refund:list']));
 // 表格多选（合同维度 checkbox，收集 factIds 用于批量提交实收）
 const selectedRows = ref<PerformanceManageContract[]>([]);
 const handleSelectionChange = (rows: PerformanceManageContract[]) => {
@@ -703,13 +704,21 @@ const getList = async () => {
     totalContracts.value = page?.total ?? 0;
     summary.value = page?.summary ?? emptySummary();
     bizTypeOptions.value = page?.bizTypes ?? [];
-    // 「已退单」标记：批量查这些合同最近一次已执行退单的落账月
+    // 「已退单」标记：批量查这些合同最近一次已执行退单的落账月。
+    // 无退单查看权限(perf:refund:list)的角色跳过该辅助调用，避免 403 冒泡导致整页进不去；
+    // 调用失败也仅退化为不展示标签，不影响主列表渲染。
     const contractNos = contractData.value
       .map((row) => row.contractNo)
       .filter((no): no is string => !!no);
-    refundedMap.value = contractNos.length
-      ? (await perfRefundApi.refundedPeriods(Array.from(new Set(contractNos)))).data ?? {}
-      : {};
+    if (contractNos.length && canRefund.value) {
+      try {
+        refundedMap.value = (await perfRefundApi.refundedPeriods(Array.from(new Set(contractNos)))).data ?? {};
+      } catch {
+        refundedMap.value = {};
+      }
+    } else {
+      refundedMap.value = {};
+    }
   } finally {
     loading.value = false;
   }
