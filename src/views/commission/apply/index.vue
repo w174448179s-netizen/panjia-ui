@@ -69,10 +69,12 @@
           <span class="summary-amount">
             结佣合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
             <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
-            <span class="summary-sep">｜</span>
-            实收合计：<b>{{ formatAmount(summary.totalReceivedAmount) }}</b>
-            <template v-if="num(summary.totalReceivedNetAmount) !== num(summary.totalReceivedAmount)">
-              ｜实收净额：<b :class="{ 'received-net-negative': num(summary.totalReceivedNetAmount) < 0 }">{{ formatAmount(summary.totalReceivedNetAmount) }}</b>
+            <template v-if="canViewReceived">
+              <span class="summary-sep">｜</span>
+              实收合计：<b>{{ formatAmount(summary.totalReceivedAmount) }}</b>
+              <template v-if="num(summary.totalReceivedNetAmount) !== num(summary.totalReceivedAmount)">
+                ｜实收净额：<b :class="{ 'received-net-negative': num(summary.totalReceivedNetAmount) < 0 }">{{ formatAmount(summary.totalReceivedNetAmount) }}</b>
+              </template>
             </template>
             <span class="summary-sep">｜</span>
             新签合计：<b>{{ formatAmount(summary.totalExpectedAmount) }}</b>
@@ -105,7 +107,7 @@
         </el-table-column>
         <!-- 实收金额：实收调整（含结佣联动）生效时展示「原值 → 调整后值」；
              无负向新签行时并列展示正/负/净额，负向实收不再丢失 -->
-        <el-table-column label="实收金额/净额" align="right" width="210">
+        <el-table-column v-if="canViewReceived" label="实收金额/净额" align="right" width="210">
           <template #default="{ row }">
             <div class="received-row">
               <template v-if="row.receivedAmountAdjusted && row.originalReceivedAmount != null">
@@ -321,7 +323,7 @@
         <el-descriptions-item label="类型">{{ detailDialog.bizType || '—' }}</el-descriptions-item>
         <el-descriptions-item label="房源地址" :span="3">{{ detailDialog.propertyAddress || '—' }}</el-descriptions-item>
         <el-descriptions-item label="签约/认购时间">{{ formatDateTime(detailDialog.businessDate) }}</el-descriptions-item>
-        <el-descriptions-item label="实收状态">
+        <el-descriptions-item v-if="canViewReceived" label="实收状态">
           <el-tag v-if="detailDialog.receivedStatus === 'APPROVED'" type="success" size="small">审批通过</el-tag>
           <el-tag v-else-if="detailDialog.receivedStatus === 'SUBMITTED'" type="warning" size="small">审批中</el-tag>
           <el-tag v-else-if="detailDialog.receivedStatus === 'DRAFT'" type="info" size="small">草稿</el-tag>
@@ -330,7 +332,7 @@
         <el-descriptions-item label="结佣合计">
           <span class="amount amount-red">¥{{ formatAmount(detailDialog.amount) }}</span>
         </el-descriptions-item>
-        <el-descriptions-item label="实收合计">
+        <el-descriptions-item v-if="canViewReceived" label="实收合计">
           <div class="received-summary">
             <template
               v-if="num(detailDialog.receivedPositiveAmount) !== 0
@@ -363,8 +365,10 @@
         <span>新签业绩构成：涉及 <b>{{ detailEmployees }}</b> 人 · <b>{{ detailList.length }}</b> 条明细（新签按本行方向跨全部期间；实收按本行到账归属窗口，正负分列）</span>
         <span class="detail-total">
           新签合计：<b :class="{ 'amount-negative': detailTotal < 0 }">{{ formatAmount(detailTotal) }}</b>
-          ｜实收净额：<b :class="{ 'detail-net-negative': detailReceivedNet < 0 }">{{ formatAmount(detailReceivedNet) }}</b>
-          <span v-if="detailReceivedMismatch" class="detail-warning">（实收明细与行值不一致）</span>
+          <template v-if="canViewReceived">
+            ｜实收净额：<b :class="{ 'detail-net-negative': detailReceivedNet < 0 }">{{ formatAmount(detailReceivedNet) }}</b>
+            <span v-if="detailReceivedMismatch" class="detail-warning">（实收明细与行值不一致）</span>
+          </template>
           <template v-if="detailConvertedTotal !== null">
             ｜计薪业绩：<b :class="{ 'amount-negative': detailConvertedTotal < 0 }">{{ formatAmount(detailConvertedTotal) }}</b>
           </template>
@@ -395,7 +399,7 @@
         <el-table-column label="占比" align="center" width="80">
           <template #default="{ row }">{{ row.shareRatio != null ? (Number(row.shareRatio) * 100).toFixed(1) + '%' : '—' }}</template>
         </el-table-column>
-        <el-table-column label="实收（正/负/净）" align="right" width="220">
+        <el-table-column v-if="canViewReceived" label="实收（正/负/净）" align="right" width="220">
           <template #default="{ row }">
             <div
               v-if="num(row.receivedPositiveAmount) !== 0 && num(row.receivedNegativeAmount) !== 0"
@@ -463,6 +467,8 @@ import { useUserStore } from '@/store/modules/user';
 const userStore = useUserStore();
 /** 经纪人：本人口径（后端强制按本人 employeeId 过滤），不展示员工筛选 */
 const isAgent = computed(() => userStore.roles.includes('agent'));
+/** 实收数据可见性：无实收调整按钮权限 perf:received:adjust:add 时隐藏实收金额，详情也不请求实收明细 */
+const canViewReceived = computed(() => checkPermi(['perf:received:adjust:add']));
 
 const loading = ref(false);
 const contractList = ref<CommissionContractVO[]>([]);
@@ -802,12 +808,14 @@ const openDetail = async (row: CommissionContractVO) => {
         factType: 'PERF_EXPECT',
         contractNos: no,
       }),
-      performanceApi.listManageContractDetails({
-        period: '',
-        factType: 'PERF_REAL',
-        contractNos: no,
-        onlyEffective: true,
-      }),
+      canViewReceived
+        ? performanceApi.listManageContractDetails({
+            period: '',
+            factType: 'PERF_REAL',
+            contractNos: no,
+            onlyEffective: true,
+          })
+        : Promise.resolve({ data: [] }),
     ]);
     // 与行上实收同口径：窗口/补收月过滤后，分别聚合正向、负向实收。
     // 无负向新签行（receivedNetAmount 有值）时正负都取；否则沿用同方向，避免和负向行重复。
