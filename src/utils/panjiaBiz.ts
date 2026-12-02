@@ -10,7 +10,7 @@
 import type { DeptNode } from '@/api/panjia/types';
 
 /** 以订单号为业务键的业务类型；其余类型以合同号为准 */
-const ORDER_FIRST_BIZ_TYPES = new Set(['一手房', '房产金融', '家装荐客']);
+const ORDER_FIRST_BIZ_TYPES = new Set(['一手房', '房产金融', '家装荐客', '金融']);
 
 /**
  * 截取部门树中以指定部门为根的子树（部门数据权限前端裁剪用）。
