@@ -445,8 +445,8 @@ watch([filterDeptId, filterEmployeeId], () => resetPage());
 
 /* ───────────── 数据加载 ───────────── */
 const loadBatches = async () => {
-  // 批次下拉依赖 payroll:batch:list；无该权限时不调用，避免 403 弹错（批次留空）
-  if (!checkPermi(['payroll:batch:list'])) { batches.value = []; return; }
+  // 批次下拉：算薪批次权限或工资明细权限任一即可（明细页免开算薪批次），否则不调用避免 403
+  if (!checkPermi(['payroll:batch:list']) && !checkPermi(['payroll:detail:list'])) { batches.value = []; return; }
   try {
     const res = await payrollApi.listBatches();
     batches.value = (res as any).data ?? [];
