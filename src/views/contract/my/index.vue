@@ -132,7 +132,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, reactive, nextTick, computed, toRefs } from 'vue';
+import { ref, onMounted, onUnmounted, reactive, computed, toRefs } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { Lock, Timer, Printer } from '@element-plus/icons-vue';
 import { contractApi, type Contract } from '@/api/panjia/contract';
@@ -144,9 +145,10 @@ const dictLabel = (value: string) =>
   panjia_contract_type.value?.find((d: any) => d.value === value)?.label ?? value ?? '';
 
 // ==================== 密码门状态 ====================
+const route = useRoute();
 const verified = ref(false);
 const hasPassword = ref<boolean | null>(null);
-const pwdDialogVisible = ref(true);
+const pwdDialogVisible = ref(false);
 const pwdLoading = ref(false);
 const pwdFormRef = ref<FormInstance>();
 
@@ -169,15 +171,13 @@ const pwdRules = computed<FormRules>(() => ({
   ],
 }));
 
+/** 首次进入：二次密码已由全局路由守卫按菜单配置校验，页面不再重复弹窗；保留 1 分钟自动锁定 */
 const initPasswordGate = async () => {
-  try {
-    const res = await contractApi.myPasswordStatus();
-    hasPassword.value = res.data?.hasPassword ?? false;
-    pwdDialogVisible.value = true;
-    nextTick(() => pwdFormRef.value?.validate().catch(() => void 0));
-  } catch {
-    ElMessage.error('密码状态检测失败');
-  }
+  hasPassword.value = true;
+  verified.value = true;
+  pwdDialogVisible.value = false;
+  if (route.meta.secondPwd) startIdleTimer();
+  await loadData();
 };
 
 const onPwdConfirm = async () => {

@@ -5,6 +5,7 @@ import 'nprogress/nprogress.css';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
+import { clearSecondPasswordVerification, ensureSecondPassword, resetSecondPasswordVerification } from '@/components/SecondPassword/state';
 import { getToken } from '@/utils/auth';
 import { dingTalkAutoLogin, dingTalkLoginByCode, isDingTalkContainer } from '@/utils/dingtalk';
 import { isHandledRequestError, isRelogin } from '@/utils/request';
@@ -27,6 +28,10 @@ router.beforeEach(async (to, from) => {
   NProgress.start();
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title as string);
+    // 离开二次密码菜单后清除校验状态，下次进入重新校验
+    if (from.meta?.secondPwd && from.path !== to.path) {
+      clearSecondPasswordVerification(from.path);
+    }
     /* has token*/
     if (to.path === '/login') {
       NProgress.done();
@@ -46,6 +51,7 @@ router.beforeEach(async (to, from) => {
           return { path: '/' };
         } else {
           isRelogin.show = false;
+          resetSecondPasswordVerification();
           const accessRoutes = await usePermissionStore().generateRoutes();
           // 根据roles权限生成可访问的路由表
           accessRoutes.forEach(route => {
@@ -64,6 +70,14 @@ router.beforeEach(async (to, from) => {
           };
         }
       } else {
+        // 菜单二次密码：由 sys_menu.second_pwd 配置，进入前统一校验
+        if (to.meta?.secondPwd) {
+          const passed = await ensureSecondPassword(to.path, to.meta.title as string);
+          if (!passed) {
+            NProgress.done();
+            return from.name ? false : { path: '/index' };
+          }
+        }
         return true;
       }
     }

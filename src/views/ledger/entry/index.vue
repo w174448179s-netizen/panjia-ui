@@ -19,6 +19,7 @@
         <PanjiaDeptSelect
           v-model="query.deptId"
           leaf-only
+          allow-root
           placeholder="全部末级部门"
           width="200px"
           @change="loadEntries"
@@ -129,11 +130,12 @@
             v-model="form.deptId"
             :scope="false"
             leaf-only
-            placeholder="仅可选择末级部门"
+            allow-root
+            placeholder="末级部门或天街地产总部"
             @change="handleDeptChange"
           />
         </el-form-item>
-        <el-form-item :label="activeDirection === 'EXPENSE' ? '金额（支出）' : '金额（收入）'" prop="amount">
+        <el-form-item :label="amountLabel" prop="amount">
           <el-input-number
             v-model="form.amount"
             :precision="2"
@@ -144,7 +146,7 @@
             style="width: 220px"
           />
           <span class="form-tip inline">
-            {{ activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
+            {{ isRentSubject ? '填写本合同一次性支付的总房租金' : activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
           </span>
         </el-form-item>
 
@@ -171,7 +173,12 @@
         <el-form-item label="计入说明">
           <div class="preview-box">
             <div>生效期间：{{ previewText }}</div>
-            <div class="sub">跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。</div>
+            <div v-if="isRentSubject" class="sub">
+              房租一次性支付多月时，报表按生效期间覆盖月数平均分摊，每月计入约 {{ rentMonthlyText }}（BR-005）。
+            </div>
+            <div v-else class="sub">
+              跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。
+            </div>
           </div>
         </el-form-item>
         <el-form-item label="备注">
@@ -319,6 +326,30 @@ const previewText = computed(() => {
   return `${range[0]} ~ ${range[1]}（含当天）`;
 });
 
+/** 当前选中科目（用于识别房租科目 ZC0203） */
+const selectedSubject = computed(() =>
+  subjects.value.find((s) => String(s.id) === String(form.subjectId))
+);
+const isRentSubject = computed(() => selectedSubject.value?.subjectCode === 'ZC0203');
+const amountLabel = computed(() => {
+  if (isRentSubject.value) return '本期支付总房租金';
+  return activeDirection.value === 'EXPENSE' ? '金额（支出）' : '金额（收入）';
+});
+
+/** 房租分摊：按生效期间覆盖的自然月数平均分摊 */
+const rentMonthlyText = computed(() => {
+  const range = previewRange.value;
+  if (!range || form.amount == null) return '—';
+  const months = countMonths(range[0], range[1]);
+  return `${(form.amount / months).toFixed(2)} 元（共 ${months} 个月）`;
+});
+
+function countMonths(start: string, end: string) {
+  const [sy, sm] = start.split('-').map(Number);
+  const [ey, em] = end.split('-').map(Number);
+  return Math.max((ey - sy) * 12 + (em - sm) + 1, 1);
+}
+
 function currentMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -395,7 +426,7 @@ function handleAdd() {
   dialogVisible.value = true;
 }
 
-function handleEdit(row: LedgerEntry) {
+function handleEdit(row: any) {
   isEdit.value = true;
   resetForm();
   const month = row.startDate?.slice(0, 7);
@@ -459,7 +490,7 @@ async function handleSubmit() {
   }
 }
 
-async function handleDelete(row: LedgerEntry) {
+async function handleDelete(row: any) {
   await ElMessageBox.confirm(
     `确定删除「${row.subjectPath || row.subjectName}」在 ${row.deptName || ''} 的这条录入？`,
     '提示',

@@ -195,9 +195,9 @@
           <template #default="scope">
             <div class="action-btns">
               <el-button size="small" link type="primary" @click="goDetail(scope.row as PerformanceManageContract)">详情</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="warning" @click="openAdjustDialog(scope.row as PerformanceManageContract)">调整</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="primary" @click="openOffsetDialog(scope.row as PerformanceManageContract)">冲正</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED' && !refundedPeriod(scope.row as PerformanceManageContract)" size="small" link type="danger" @click="openRefundDialog(scope.row as PerformanceManageContract)">退单</el-button>
+              <el-button v-if="canAdjust && !isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="warning" @click="openAdjustDialog(scope.row as PerformanceManageContract)">调整</el-button>
+              <el-button v-if="canAdjust && !isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="primary" @click="openOffsetDialog(scope.row as PerformanceManageContract)">冲正</el-button>
+              <el-button v-if="canRefundAdd && !isBroker && scope.row.factStatus !== 'VOIDED' && !refundedPeriod(scope.row as PerformanceManageContract)" size="small" link type="danger" @click="openRefundDialog(scope.row as PerformanceManageContract)">退单</el-button>
               <el-dropdown @command="(cmd: string) => handleRowCommand(cmd, scope.row as PerformanceManageContract)">
                 <el-button size="small" link type="primary">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
@@ -402,6 +402,9 @@ const isBroker = computed(() => userStore.roles.includes('agent'));
 const canVoid = computed(() => checkPermi(['perf:fact:void']));
 const canSubmitReceived = computed(() => checkPermi(['perf:received:submit']));
 const canRefund = computed(() => checkPermi(['perf:refund:list']));
+// 调整/冲正均走 createAdjust（perf:adjust:add）；退单走 perf:refund:add
+const canAdjust = computed(() => checkPermi(['perf:adjust:add']));
+const canRefundAdd = computed(() => checkPermi(['perf:refund:add']));
 // 表格多选（合同维度 checkbox，收集 factIds 用于批量提交实收）
 const selectedRows = ref<PerformanceManageContract[]>([]);
 const handleSelectionChange = (rows: PerformanceManageContract[]) => {

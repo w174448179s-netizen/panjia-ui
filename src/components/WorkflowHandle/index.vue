@@ -84,6 +84,10 @@ const DETAIL_LOADERS: Record<string, () => Promise<any>> = {
   attendance_rectify: () => import('./details/AttendanceRectifyDetail.vue'),
   perf_refund: () => import('./details/PerfRefundDetail.vue'),
   self_purchase_approval: () => import('./details/SelfPurchaseDetail.vue'),
+  reimb_apply: () => import('./details/ReimburseDetail.vue'),
+  reimb_void: () => import('./details/ReimburseDetail.vue'),
+  referral_apply: () => import('./details/ReferralDetail.vue'),
+  referral_void: () => import('./details/ReferralDetail.vue'),
 };
 
 const visible = ref(false);

@@ -67,7 +67,8 @@
                   v-for="ci in report.columns.length"
                   :key="ci"
                   class="money-cell"
-                  :class="{ negative: isNegative(row.values?.[ci - 1]) }"
+                  :class="{ negative: isNegative(row.values?.[ci - 1]), clickable: canDrill(row, ci - 1) }"
+                  @click="canDrill(row, ci - 1) && openDrilldown(row, ci - 1)"
                 >
                   {{ displayMoney(row.values?.[ci - 1]) }}
                 </td>
@@ -81,6 +82,39 @@
         <el-empty v-else-if="!loading" description="请选择归属月生成报表" />
       </div>
     </el-card>
+
+    <!-- F-031 明细钻取：点击金额查看关联的收支登记信息 -->
+    <el-dialog v-model="drillVisible" title="收支登记明细" width="920px" destroy-on-close>
+      <div class="drill-subtitle">{{ drillTitle }}</div>
+      <el-table v-loading="drillLoading" :data="drillRows" border size="small" max-height="420">
+        <el-table-column prop="deptName" label="部门" width="150" show-overflow-tooltip />
+        <el-table-column label="来源" width="120" align="center">
+          <template #default="{ row }">{{ row.sourceLabel || '手工录入' }}</template>
+        </el-table-column>
+        <el-table-column label="方向" width="80" align="center">
+          <template #default="{ row }">{{ row.direction === 'INCOME' ? '收入' : '支出' }}</template>
+        </el-table-column>
+        <el-table-column label="计入金额" width="130" align="right">
+          <template #default="{ row }">{{ displayMoney(row.amount) }}</template>
+        </el-table-column>
+        <el-table-column label="原始登记金额" width="130" align="right">
+          <template #default="{ row }">
+            {{ row.originalAmount !== row.amount ? displayMoney(row.originalAmount) : '—' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="生效期间" width="200" align="center">
+          <template #default="{ row }">{{ row.startDate || '—' }} ~ {{ row.endDate || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="sourceSerialNo" label="记账流水号" width="180" show-overflow-tooltip />
+        <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
+        <template #empty>
+          <el-empty description="该金额由系统自动取数生成，无手工登记明细" />
+        </template>
+      </el-table>
+      <template #footer>
+        <el-button @click="drillVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -88,11 +122,21 @@
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import * as XLSX from 'xlsx';
-import { ledgerApi, type LedgerReport } from '@/api/panjia/ledger';
+import {
+  ledgerApi,
+  type LedgerDrilldownRow,
+  type LedgerReport,
+  type LedgerReportRow
+} from '@/api/panjia/ledger';
 
 const loading = ref(false);
 const period = ref(currentMonth());
 const report = ref<LedgerReport | null>(null);
+
+const drillVisible = ref(false);
+const drillLoading = ref(false);
+const drillRows = ref<LedgerDrilldownRow[]>([]);
+const drillTitle = ref('');
 
 const levelLabels = ['一级科目', '二级科目', '三级科目', '四级科目'];
 
@@ -134,6 +178,29 @@ function displayMoney(value?: number | null) {
 
 function isNegative(value?: number | null) {
   return typeof value === 'number' && value < 0;
+}
+
+/** 仅末级科目的非零金额可钻取（父级科目无汇总值） */
+function canDrill(row: LedgerReportRow, index: number) {
+  if (row.totalRow || !row.subjectId) return false;
+  const value = row.values?.[index];
+  return value !== null && value !== undefined && Math.abs(value) >= 0.005;
+}
+
+async function openDrilldown(row: LedgerReportRow, index: number) {
+  if (!report.value || !row.subjectId) return;
+  const column = report.value.columns[index];
+  drillTitle.value = `${row.subjectName || ''}｜${column?.deptName || ''}｜${report.value.period}`;
+  drillRows.value = [];
+  drillVisible.value = true;
+  drillLoading.value = true;
+  try {
+    drillRows.value = await ledgerApi.getDrilldown(report.value.period, row.subjectId, column?.deptId);
+  } catch (e: any) {
+    ElMessage.error(e?.message || '明细加载失败');
+  } finally {
+    drillLoading.value = false;
+  }
 }
 
 /** 当前行只渲染到自己的层级，后面补空单元格，避免金额列错位 */
@@ -284,6 +351,19 @@ onMounted(loadReport);
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.money-cell.clickable {
+  cursor: pointer;
+  color: #2b6cb0;
+  text-decoration: underline dotted;
+}
+.money-cell.clickable:hover {
+  background: #eef3f9;
+}
+.drill-subtitle {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #606266;
 }
 .total-cell {
   font-weight: 600;

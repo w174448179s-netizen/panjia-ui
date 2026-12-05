@@ -62,6 +62,8 @@ export interface MenuVO extends BaseEntity {
   icon: string;
   activeMenu: string;
   ext: string;
+  /** 是否需要二次密码（Y是 N否） */
+  secondPwd?: string;
   remark: string;
 }
 
@@ -83,6 +85,8 @@ export interface MenuForm {
   icon?: string;
   activeMenu?: string;
   ext?: string;
+  /** 是否需要二次密码（Y是 N否） */
+  secondPwd?: string;
   remark?: string;
   query?: string;
   perms?: string;

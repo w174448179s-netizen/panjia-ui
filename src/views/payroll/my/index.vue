@@ -181,16 +181,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, reactive, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, reactive } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { Wallet, Lock, Timer } from '@element-plus/icons-vue';
 import { mySalaryApi, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
 import PayrollTracePanel from '../components/PayrollTracePanel.vue';
 
 // ==================== 密码门状态 ====================
+const route = useRoute();
 const verified = ref(false);
 const hasPassword = ref<boolean | null>(null); // null=未检测
-const pwdDialogVisible = ref(true);
+const pwdDialogVisible = ref(false);
 const pwdLoading = ref(false);
 const pwdFormRef = ref<FormInstance>();
 
@@ -216,16 +218,13 @@ const pwdRules = computed<FormRules>(() => ({
   ],
 }));
 
-/** 首次进入检测密码状态，自动弹窗 */
+/** 首次进入：二次密码已由全局路由守卫按菜单配置校验，页面不再重复弹窗；保留 1 分钟自动锁定 */
 const initPasswordGate = async () => {
-  try {
-    const res = await mySalaryApi.passwordStatus();
-    hasPassword.value = res.data?.hasPassword ?? false;
-    pwdDialogVisible.value = true;
-    nextTick(() => pwdFormRef.value?.validate().catch(() => void 0));
-  } catch {
-    ElMessage.error('密码状态检测失败');
-  }
+  hasPassword.value = true;
+  verified.value = true;
+  pwdDialogVisible.value = false;
+  if (route.meta.secondPwd) startIdleTimer();
+  await loadBatches();
 };
 
 /** 密码弹窗确认：验证 or 设置 */

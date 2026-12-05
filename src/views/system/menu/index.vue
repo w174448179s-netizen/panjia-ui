@@ -328,6 +328,21 @@
               <el-input v-model="form.activeMenu" placeholder="请输入激活路径" />
             </el-form-item>
           </el-col>
+          <el-col v-if="form.menuType === 'C'" :span="12">
+            <el-form-item>
+              <template #label>
+                <span>
+                  <el-tooltip content="开启后，进入该菜单需先输入二次密码（与工资/合同查询密码一致）" placement="top">
+                    <el-icon>
+                      <question-filled />
+                    </el-icon>
+                  </el-tooltip>
+                  二次密码
+                </span>
+              </template>
+              <el-switch v-model="form.secondPwd" active-value="Y" inactive-value="N" active-text="开启" inactive-text="关闭" />
+            </el-form-item>
+          </el-col>
           <el-col :span="12">
             <el-form-item label="备注" prop="remark">
               <el-input v-model="form.remark" placeholder="请输入备注" maxlength="500" />
@@ -409,6 +424,7 @@ const initFormData = {
   visible: '0',
   status: '0',
   activeMenu: '',
+  secondPwd: 'N',
   remark: ''
 };
 const data = reactive<PageData<MenuForm, MenuQuery>>({

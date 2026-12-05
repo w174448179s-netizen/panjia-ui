@@ -86,6 +86,26 @@ export interface LedgerReport {
   profitTotal: number;
 }
 
+/** F-031 明细钻取：部门收支表某金额对应的收支登记明细 */
+export interface LedgerDrilldownRow {
+  id: LedgerId;
+  subjectId: LedgerId;
+  deptId?: LedgerId;
+  deptName?: string;
+  direction?: LedgerDirection;
+  /** 该月计入金额（房租按覆盖月数分摊后） */
+  amount?: number;
+  /** 原始登记金额（房租为一次性支付总额） */
+  originalAmount?: number;
+  startDate?: string;
+  endDate?: string;
+  sourceType?: string;
+  sourceLabel?: string;
+  sourceSerialNo?: string;
+  remark?: string;
+  createTime?: string;
+}
+
 /** 录入导入结果：整批校验通过才落库 */
 export interface LedgerImportResult {
   total: number;
@@ -146,5 +166,11 @@ export const ledgerApi = {
 
   getReport(period: string) {
     return unwrap<LedgerReport>(panjiaRequest.get('/ledger/report', { period }));
+  },
+  /** F-031 明细钻取：deptId 传 -1 表示“未分配”列（非末级部门汇总） */
+  getDrilldown(period: string, subjectId: LedgerId, deptId?: LedgerId) {
+    return unwrap<LedgerDrilldownRow[]>(
+      panjiaRequest.get('/ledger/report/drilldown', { period, subjectId, deptId })
+    );
   }
 };

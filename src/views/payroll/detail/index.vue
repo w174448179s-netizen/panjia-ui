@@ -27,7 +27,7 @@
           </span>
         </div>
         <div class="header-right">
-          <el-button :disabled="!viewDetails.length" @click="exportExcel">
+          <el-button v-hasPermi="['payroll:detail:export']" :disabled="!viewDetails.length" @click="exportExcel">
             <el-icon><Download /></el-icon>&nbsp;导出当前视图
           </el-button>
         </div>

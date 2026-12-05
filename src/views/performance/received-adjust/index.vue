@@ -149,7 +149,7 @@
               <el-button link type="primary" @click="handleDetail(scope.row)">详情</el-button>
               <el-button v-if="scope.row.status === 'SUBMITTED' && checkPermi(['workflow:task:edit'])" link type="success" :loading="approvalLoading" @click="onBizApprove(scope.row.id)">审批</el-button>
               <el-button
-                v-if="scope.row.status === 'SUBMITTED' && String(scope.row.applicantId) === String(currentUserId) && checkPermi(['perf:adjust:add'])"
+                v-if="scope.row.status === 'SUBMITTED' && String(scope.row.applicantId) === String(currentUserId) && checkPermi(['perf:received:adjust:add'])"
                 link
                 type="warning"
                 @click="handleWithdraw(scope.row)"

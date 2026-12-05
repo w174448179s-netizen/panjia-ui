@@ -203,9 +203,9 @@
               <!-- 合并行（未选期间、跨多期）不提供单期操作：审批/调整/作废均以审批单为粒度，需先在「期间」筛选到具体月份 -->
               <template v-if="!row.periods">
                 <el-button v-if="row.status === 'SUBMITTED' && checkPermi(['perf:received:approve'])" link type="success" :loading="approvalLoading" @click="onBizApprove(row.id)">审批</el-button>
-                <el-button v-if="!isAgent && row.status === 'APPROVED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openReceivedAdjust(row)">调整</el-button>
+                <el-button v-if="checkPermi(['perf:received:adjust:add']) && !isAgent && row.status === 'APPROVED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openReceivedAdjust(row)">调整</el-button>
                 <!-- 驳回后先调整再重提：明细直接修正，提交即重新进入审批（调整单粒度，需先筛选到具体期间） -->
-                <el-button v-if="!isAgent && row.status === 'REJECTED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openRejectedRevise(row as ReceivedApply)">调整</el-button>
+                <el-button v-if="checkPermi(['perf:received:adjust:add']) && !isAgent && row.status === 'REJECTED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openRejectedRevise(row as ReceivedApply)">调整</el-button>
                 <!-- 待匹配新签（该订单当期无新签、无审批单）：唯一操作是补录新签 -->
                 <el-button v-if="row.pendingMatch && checkPermi(['perf:fact:supplement'])" link type="success" @click="openExpectSupplement(row as ReceivedApply)">补录</el-button>
                 <el-button v-if="row.status === 'REJECTED'" link type="warning" @click="resubmit(row)">重提</el-button>
