@@ -19,7 +19,11 @@
       <el-descriptions-item label="收款方">{{ detail.payeeName || '—' }}</el-descriptions-item>
       <el-descriptions-item label="收款账号">{{ detail.payeeAccountNo || '—' }}</el-descriptions-item>
       <el-descriptions-item label="开户行">{{ detail.payeeBank || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="备注" :span="3">{{ detail.remark || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="付款账户">
+        {{ detail.paymentAccountName || payAccountLabel(detail.paymentAccountType) }}
+      </el-descriptions-item>
+      <el-descriptions-item label="交易流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="备注">{{ detail.remark || '—' }}</el-descriptions-item>
       <el-descriptions-item v-if="detail.voidReason" label="作废原因" :span="3">
         {{ detail.voidReason }}
       </el-descriptions-item>
@@ -71,10 +75,16 @@ const statusHint = computed(() => {
     return '总监审核通过后将作废该报销单，并回冲已计入部门收支的成本。';
   }
   if (detail.value.status === 'SUBMITTED') {
-    return '总监审核通过后进入出纳转账环节；出纳确认转账后报销成本计入部门收支表。';
+    return '总监在此办理通过后进入出纳转账环节；付款账户请在「报销管理」页面审核时选择。';
   }
   return '';
 });
+
+const payAccountLabel = (type?: string) => {
+  if (type === 'CORP') return '对公账户';
+  if (type === 'CCB') return '建行私卡';
+  return '—';
+};
 
 const formatMoney = (value?: number) => {
   const num = Number(value ?? 0);

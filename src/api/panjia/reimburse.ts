@@ -36,6 +36,8 @@ export interface ReimburseApply {
   payeeAccountNo: string;
   payeeBank?: string;
   paymentAccountType?: 'CORP' | 'CCB';
+  /** 总监审核指定的具体付款账户（花照天街公户 / 建设银行私卡等） */
+  paymentAccountName?: string;
   paymentTime?: string;
   transactionSerialNo?: string;
   voucherOssIds?: string;
@@ -86,6 +88,21 @@ export interface MyPayeeCard {
   bankBranch?: string;
 }
 
+/** 总监审核可选付款账户 */
+export interface ReimbursePayAccount {
+  id: ReimburseId;
+  accountType: 'CORP' | 'CCB';
+  accountName: string;
+  /** 申请门店对应的默认账户 */
+  defaultAccount?: boolean;
+}
+
+export interface ReimburseAuditData {
+  action: 'PASS' | 'REJECT';
+  payAccountId?: ReimburseId;
+  comment?: string;
+}
+
 export interface ReimburseCreateData {
   /** SELF=本人花名册卡 / MANUAL=手动填写 */
   payeeType: 'SELF' | 'MANUAL';
@@ -119,6 +136,14 @@ export const reimburseApi = {
   },
   withdraw(id: ReimburseId) {
     return unwrap<void>(panjiaRequest.post(`/ledger/reimburse/${id}/withdraw`));
+  },
+  /** 总监审核可选付款账户 */
+  payAccounts(id: ReimburseId) {
+    return unwrap<ReimbursePayAccount[]>(panjiaRequest.get(`/ledger/reimburse/${id}/pay-accounts`));
+  },
+  /** 总监审核（通过时必须指定付款账户） */
+  audit(id: ReimburseId, data: ReimburseAuditData) {
+    return unwrap<void>(panjiaRequest.post(`/ledger/reimburse/${id}/audit`, data));
   },
   confirmPaid(
     id: ReimburseId,
