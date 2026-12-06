@@ -106,6 +106,118 @@ export interface LedgerDrilldownRow {
   createTime?: string;
 }
 
+/** 流动资金管理表：单个账户卡片（CORP 对公 / CCB 建行 / LF 理房通） */
+export interface WorkingCapitalAccount {
+  accountType: 'CORP' | 'CCB' | 'LF';
+  accountName: string;
+  income: number;
+  expense: number;
+  netFlow: number;
+  balance: number;
+  unmatchedCount: number;
+  txCount: number;
+}
+
+/** 流动资金管理表：每日进出账 */
+export interface DailyFund {
+  date: string;
+  income: number;
+  expense: number;
+  netFlow: number;
+  openingBalance: number;
+  closingBalance: number;
+  txCount: number;
+}
+
+/** 流动资金管理表：理房通门店汇总 */
+export interface LfStoreSummary {
+  storeDeptId: LedgerId;
+  storeName: string;
+  income: number;
+  expense: number;
+  netFlow: number;
+  balance: number;
+  txCount: number;
+}
+
+/** 流动资金管理表报表 */
+export interface WorkingCapitalReport {
+  period: string;
+  openingBalance: number;
+  closingBalance: number;
+  incomeTotal: number;
+  expenseTotal: number;
+  netFlow: number;
+  unmatchedCount: number;
+  accounts: WorkingCapitalAccount[];
+  daily: DailyFund[];
+  lfStores: LfStoreSummary[];
+}
+
+/** 业务分析看板：门店经营明细 */
+export interface BusinessStoreStat {
+  deptId: LedgerId;
+  storeName: string;
+  orderCount: number;
+  secondHandCount: number;
+  rentCount: number;
+  firstHandCount: number;
+  performance: number;
+  employeeCount: number;
+  avgPerformance: number;
+  avgOrderValue: number;
+  receivedPerformance: number;
+  commissionRate: number | null;
+  evaluation: string;
+}
+
+/** 业务分析看板：业务类型构成 */
+export interface BusinessTypeStat {
+  bizType: string;
+  orderCount: number;
+  performance: number;
+  ratio: number | null;
+}
+
+/** 业务分析看板：月度趋势 */
+export interface BusinessTrendPoint {
+  period: string;
+  orderCount: number;
+  performance: number;
+  employeeCount: number;
+  avgPerformance: number;
+}
+
+/** 业务分析看板：经纪人排行 */
+export interface BusinessAgentRank {
+  employeeId: LedgerId;
+  employeeName: string;
+  deptName: string;
+  mainBizType: string;
+  orderCount: number;
+  performance: number;
+  share: number | null;
+}
+
+/** 业务分析看板报表 */
+export interface BusinessDashboardReport {
+  period: string;
+  orderCount: number;
+  performance: number;
+  receivedPerformance: number;
+  employeeCount: number;
+  avgPerformance: number;
+  avgOrderValue: number;
+  commissionRate: number | null;
+  performanceMom: number | null;
+  orderChange: number;
+  stores: BusinessStoreStat[];
+  bizTypes: BusinessTypeStat[];
+  trend: BusinessTrendPoint[];
+  topAgents: BusinessAgentRank[];
+  insights: string[];
+}
+
 /** 录入导入结果：整批校验通过才落库 */
 export interface LedgerImportResult {
   total: number;
@@ -166,6 +278,18 @@ export const ledgerApi = {
 
   getReport(period: string) {
     return unwrap<LedgerReport>(panjiaRequest.get('/ledger/report', { period }));
+  },
+  /** 流动资金管理表：对公 / 建行 / 理房通账户余额、每日进出账与门店汇总 */
+  getWorkingCapital(period: string) {
+    return unwrap<WorkingCapitalReport>(
+      panjiaRequest.get('/ledger/report/working-capital', { period })
+    );
+  },
+  /** 业务分析看板：各店单量、业务类型、业绩与人均业绩 */
+  getBusinessDashboard(period: string) {
+    return unwrap<BusinessDashboardReport>(
+      panjiaRequest.get('/ledger/report/business-dashboard', { period })
+    );
   },
   /** F-031 明细钻取：deptId 传 -1 表示“未分配”列（非末级部门汇总） */
   getDrilldown(period: string, subjectId: LedgerId, deptId?: LedgerId) {

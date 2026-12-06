@@ -20,6 +20,21 @@
       <span class="ctx-item">单号 {{ task.businessCode || task.businessId }}</span>
     </div>
 
+    <!-- 报销总监审核：通过前选择付款账户（审批仍由工作流引擎办理） -->
+    <div v-if="showPayAccount" v-loading="payAccountLoading" class="pay-account-pick">
+      <div class="pick-label">付款账户 <span class="req">*</span></div>
+      <el-radio-group v-model="selectedPayAccountId">
+        <el-radio v-for="acc in payAccounts" :key="acc.id" :value="acc.id" class="pick-radio">
+          {{ acc.accountName }}
+          <el-tag size="small" :type="acc.accountType === 'CCB' ? 'info' : 'success'">
+            {{ acc.accountType === 'CCB' ? '私卡' : '对公' }}
+          </el-tag>
+          <el-tag v-if="acc.defaultAccount" size="small" type="warning">默认</el-tag>
+        </el-radio>
+      </el-radio-group>
+      <div class="pick-tip">默认账户按申请门店自动带出，可按实际付款账户改选；通过后进入出纳转账环节。</div>
+    </div>
+
     <!-- 按流程类型装载对应业务详情体 -->
     <component v-if="bodyComponent" :is="bodyComponent" :business-id="task?.businessId" />
     <!-- 未接入弹窗明细的流程：展示任务自带信息，仍可直接办理（鉴权由工作流引擎负责） -->
@@ -52,7 +67,9 @@
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent } from 'vue';
 import type { Component } from 'vue';
+import { ElMessage } from 'element-plus';
 import { useWorkflowTask } from '@/hooks/workflow/useWorkflowTask';
+import { reimburseApi, type ReimbursePayAccount } from '@/api/panjia/reimburse';
 
 /**
  * 「我的待办」原地弹窗办理组件。
@@ -95,6 +112,33 @@ const readOnly = ref(false);
 const task = ref<any>(null);
 const bodyComponent = ref<Component | null>(null);
 
+/** 报销-总监审核节点：通过前必须选择付款账户 */
+const payAccounts = ref<ReimbursePayAccount[]>([]);
+const payAccountLoading = ref(false);
+const selectedPayAccountId = ref<string | number>('');
+const showPayAccount = computed(
+  () =>
+    !readOnly.value &&
+    task.value?.flowCode === 'reimb_apply' &&
+    String(task.value?.nodeName || '').includes('总监')
+);
+
+const loadPayAccounts = async () => {
+  selectedPayAccountId.value = '';
+  payAccounts.value = [];
+  if (!showPayAccount.value || !task.value?.businessId) return;
+  payAccountLoading.value = true;
+  try {
+    payAccounts.value = (await reimburseApi.payAccounts(task.value.businessId)) ?? [];
+    const defaultAccount = payAccounts.value.find((acc) => acc.defaultAccount);
+    selectedPayAccountId.value = defaultAccount?.id ?? payAccounts.value[0]?.id ?? '';
+  } catch (e: any) {
+    ElMessage.error(e?.message || '付款账户加载失败');
+  } finally {
+    payAccountLoading.value = false;
+  }
+};
+
 /** 业务扩展标题由后端按「类型｜明细…」格式拼装，这里取类型做标题 */
 const bizTypeLabel = computed(() => {
   const title = String(task.value?.businessTitle ?? '');
@@ -111,18 +155,33 @@ const open = (row: any) => {
   const loader = DETAIL_LOADERS[row?.flowCode as string];
   bodyComponent.value = loader ? defineAsyncComponent(loader) : null;
   visible.value = true;
+  loadPayAccounts();
 };
 
 /** 打开弹窗只读查看一条流程（已办/我发起的"查看"按钮共用，不显示通过/驳回按钮） */
 const openView = (row: any) => {
   readOnly.value = true;
   task.value = row;
+  payAccounts.value = [];
+  selectedPayAccountId.value = '';
   const loader = DETAIL_LOADERS[row?.flowCode as string];
   bodyComponent.value = loader ? defineAsyncComponent(loader) : null;
   visible.value = true;
 };
 
 const onPass = async () => {
+  if (showPayAccount.value) {
+    if (!selectedPayAccountId.value) {
+      ElMessage.warning('请选择付款账户');
+      return;
+    }
+    try {
+      await reimburseApi.saveAuditAccount(task.value.businessId, selectedPayAccountId.value);
+    } catch (e: any) {
+      ElMessage.error(e?.message || '付款账户保存失败');
+      return;
+    }
+  }
   const ok = await passTask(task.value?.id);
   if (ok) {
     visible.value = false;
@@ -165,6 +224,41 @@ defineExpose({ open, openView });
 
   .ctx-sep {
     color: var(--el-text-color-placeholder);
+  }
+}
+
+.pay-account-pick {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--el-color-primary-light-7);
+  background: var(--el-color-primary-light-9);
+  border-radius: 6px;
+
+  .pick-label {
+    margin-bottom: 8px;
+    font-weight: 600;
+
+    .req {
+      color: var(--el-color-danger);
+    }
+  }
+
+  .el-radio-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .pick-radio {
+    height: auto;
+    margin-right: 0;
+  }
+
+  .pick-tip {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 }
 

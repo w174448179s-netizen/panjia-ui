@@ -145,6 +145,10 @@ export const reimburseApi = {
   audit(id: ReimburseId, data: ReimburseAuditData) {
     return unwrap<void>(panjiaRequest.post(`/ledger/reimburse/${id}/audit`, data));
   },
+  /** 工作流待办审核前仅保存付款账户（审批仍由工作流引擎办理） */
+  saveAuditAccount(id: ReimburseId, payAccountId: ReimburseId) {
+    return unwrap<void>(panjiaRequest.post(`/ledger/reimburse/${id}/audit-account`, { payAccountId }));
+  },
   confirmPaid(
     id: ReimburseId,
     data: {

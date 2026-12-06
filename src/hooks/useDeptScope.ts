@@ -1,11 +1,10 @@
 /**
- * 门店/组别筛选的部门数据权限（完全按角色 sys_role.data_scope 驱动）。
+ * 门店/组别筛选的部门数据权限（按「当前菜单归属角色」的 sys_role.data_scope 驱动）。
  *
- * 范围由后端 /people/employee/dataScope 解析：
- * - 全部数据权限：部门树显示全量，可清空（=全部）；
- * - 自定数据权限：仅显示角色勾选的部门及其下级，可多门店切换；
- * - 本部门 / 本部门及以下：仅显示对应部门子树；
- * - 仅本人：无部门树范围（列表由后端按 employeeId 过滤）。
+ * 范围由后端 /people/employee/dataScope 解析（请求头 X-Menu-Id 标识当前菜单）：
+ * - 店长 A/B/C 菜单：按本店范围；
+ * - 店东 D/F 菜单：按名下两个门店范围；
+ * - 同一账号双角色时各菜单独立取数，不合并、不取大。
  *
  * 首屏默认选中本人部门（若在其数据权限内），否则选中数据权限第一个根节点；
  * 受限范围下不可清空，避免误查成全量。
@@ -16,6 +15,7 @@
 import { computed, effectScope, ref, watch } from 'vue';
 import type { DeptNode, PanjiaDataScope } from '@/api/panjia/types';
 import { employeeApi } from '@/api/panjia/employee';
+import router from '@/router';
 import { useUserStore } from '@/store/modules/user';
 import { filterDeptTreeByAllowed, findDeptSubtree } from '@/utils/panjiaBiz';
 
@@ -30,6 +30,8 @@ let loadScopePromise: Promise<void> | null = null;
 let cachedUserId: string | number | '' = '';
 /** 是否已安装「用户切换 → 失效缓存」监听器（模块级单例，只装一次） */
 let cacheInvalidatorInstalled = false;
+/** 当前数据权限对应的菜单 ID（店长/店东按菜单各自取数，切菜单必须重新解析） */
+let cachedMenuId: string | number | undefined = undefined;
 /** 独立作用域：监听器不随首个调用组件卸载而停止 */
 const detachedScope = effectScope(true);
 
@@ -72,8 +74,11 @@ const loadScope = async (force = false) => {
     return;
   }
   loadScopePromise = (async () => {
+    const requestMenuId = router.currentRoute.value.meta?.menuId;
     try {
       const res: any = await employeeApi.dataScope();
+      // 菜单已切换：丢弃旧菜单返回的数据权限，避免 A/B/C 与 D/F 范围串用
+      if (requestMenuId !== router.currentRoute.value.meta?.menuId) return;
       dataScope.value = res.data ?? null;
     } catch (e) {
       console.error('[useDeptScope] 数据权限加载失败，回退本部门口径', e);
@@ -98,9 +103,24 @@ export function useDeptScope() {
         () => watchedUserStore.userId,
         (uid) => {
           ensureCacheForCurrentUser(uid);
+          cachedMenuId = undefined;
           // 注销时 uid 为空，不再发请求（会触发 401 重登弹窗）；仅清空缓存即可。
           if (uid !== '') {
             void loadTree(true);
+            void loadScope(true);
+          }
+        }
+      );
+      // 菜单切换时重新解析数据权限：同一账号店长 + 店东时，A/B/C 菜单按本店、D/F 菜单按名下两店。
+      watch(
+        () => router.currentRoute.value.meta?.menuId,
+        (menuId) => {
+          // 详情页等无菜单路由沿用最近一次菜单范围，避免回退成多角色并集
+          if (!menuId) return;
+          if (menuId === cachedMenuId) return;
+          cachedMenuId = menuId;
+          dataScope.value = null;
+          if (watchedUserStore.userId !== '') {
             void loadScope(true);
           }
         }
@@ -111,7 +131,7 @@ export function useDeptScope() {
   /**
    * 数据权限是否受限：
    * - 全部数据权限：不受限，可清空查全量；
-   * - 多门店范围（自定义勾选多个门店/多角色并集）：允许清空，清空=角色范围内全部门店合并；
+   * - 多门店范围（当前菜单角色勾选多个门店）：允许清空，清空=角色范围内全部门店合并；
    * - 单门店范围：锁定，不可清空；
    * - 加载完成前按「有归属部门」兜底，避免首屏放开全量。
    */

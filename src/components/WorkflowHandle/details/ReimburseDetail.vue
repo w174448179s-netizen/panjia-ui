@@ -75,7 +75,7 @@ const statusHint = computed(() => {
     return '总监审核通过后将作废该报销单，并回冲已计入部门收支的成本。';
   }
   if (detail.value.status === 'SUBMITTED') {
-    return '总监在此办理通过后进入出纳转账环节；付款账户请在「报销管理」页面审核时选择。';
+    return '总监审核通过时需选择付款账户，出纳按指定账户确认转账后计入部门收支。';
   }
   return '';
 });

@@ -112,6 +112,12 @@ service.interceptors.request.use(
     // 对应国际化资源文件后缀
     config.headers['Content-Language'] = getLanguage();
 
+    // 当前菜单 ID：后端据此按菜单归属解析数据权限（店长/店东各是各的，不跨菜单取大）
+    const menuId = router.currentRoute.value.meta?.menuId;
+    if (menuId) {
+      config.headers['X-Menu-Id'] = String(menuId);
+    }
+
     const isToken = config.headers?.isToken === false;
     // 是否需要防止数据重复提交
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
