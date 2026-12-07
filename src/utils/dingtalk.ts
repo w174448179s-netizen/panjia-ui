@@ -7,6 +7,12 @@ const JSAPI_URL = 'https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.25/dingtalk.
 /** 钉钉容器（移动端 / PC 客户端）UA 均包含 DingTalk */
 export const isDingTalkContainer = () => navigator.userAgent.toLowerCase().includes('dingtalk');
 
+/** 移动设备（手机/平板，含普通浏览器与钉钉容器） */
+export const isMobileDevice = () => /android|iphone|ipad|ipod|mobile|harmonyos/.test(navigator.userAgent.toLowerCase());
+
+/** 钉钉手机端（手机/平板客户端） */
+export const isDingTalkMobile = () => isDingTalkContainer() && isMobileDevice();
+
 /** 按需加载钉钉 JSAPI */
 export const loadDingTalkJsApi = () =>
   new Promise<void>((resolve, reject) => {

@@ -229,6 +229,13 @@ const title = computed(() => (route.meta.title as string) || '综合查询');
   text-align: center;
 }
 
+.m-more {
+  padding: 14px 0 4px;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+}
+
 .m-tag {
   display: inline-block;
   padding: 2px 8px;

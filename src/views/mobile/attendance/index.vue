@@ -61,6 +61,10 @@
       </div>
     </div>
 
+    <div v-if="rows.length" class="m-more">
+      {{ loadingMore ? '加载中…' : finished ? '没有更多了' : '上滑加载更多' }}
+    </div>
+
     <!-- 每日考勤明细 -->
     <div v-if="detailVisible" class="m-mask" @click.self="detailVisible = false">
       <div class="m-sheet">
@@ -147,6 +151,7 @@ import { onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { attendanceApi } from '@/api/panjia/attendance';
 import type { AttendanceDetail, AttendanceRecord } from '@/api/panjia/types';
+import { useScrollPagedList } from '@/hooks/useScrollPagedList';
 import { currentMonth, formatDays } from '../utils';
 
 /** 可修改字段（与 PC 考勤修改申请、后端白名单一致） */
@@ -172,8 +177,20 @@ interface ApplyFieldRow {
 }
 
 const month = ref(currentMonth());
-const loading = ref(false);
-const rows = ref<AttendanceRecord[]>([]);
+
+const { rows, loading, loadingMore, finished, reload } = useScrollPagedList<AttendanceRecord>(
+  async (pageNum, pageSize) => {
+    // 后端按日期解析（yyyy-MM-dd），月份统一转成当月 1 号
+    const monthDate = `${month.value}-01`;
+    const res: any = await attendanceApi.myList({
+      monthStart: monthDate,
+      monthEnd: monthDate,
+      pageNum,
+      pageSize
+    });
+    return { rows: res.data?.rows ?? [], total: res.data?.total ?? 0 };
+  }
+);
 
 /** 每张卡片的明细展开状态，默认展开 */
 const expanded = ref<Record<string, boolean>>({});
@@ -236,20 +253,7 @@ const applySubmitting = ref(false);
 
 const load = async () => {
   if (!month.value) return;
-  loading.value = true;
-  try {
-    // 后端按日期解析（yyyy-MM-dd），月份统一转成当月 1 号
-    const monthDate = `${month.value}-01`;
-    const res: any = await attendanceApi.myList({
-      monthStart: monthDate,
-      monthEnd: monthDate,
-      pageNum: 1,
-      pageSize: 50
-    });
-    rows.value = res.data?.rows ?? [];
-  } finally {
-    loading.value = false;
-  }
+  await reload();
 };
 
 /** 点击卡片加载该月每日考勤明细（接口按 yyyy-MM） */

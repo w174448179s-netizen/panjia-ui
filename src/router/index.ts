@@ -79,6 +79,12 @@ export const constantRoutes: RouteRecordRaw[] = [
         meta: { title: '工资查询' }
       },
       {
+        path: 'payroll/commission',
+        name: 'MobilePayrollCommission',
+        component: () => import('@/views/mobile/commission/index.vue'),
+        meta: { title: '结佣明细' }
+      },
+      {
         path: 'performance',
         name: 'MobilePerformance',
         component: () => import('@/views/mobile/performance/index.vue'),
@@ -89,18 +95,6 @@ export const constantRoutes: RouteRecordRaw[] = [
         name: 'MobilePerfSearch',
         component: () => import('@/views/mobile/perf-search/index.vue'),
         meta: { title: '业绩查询' }
-      },
-      {
-        path: 'perf-rank',
-        name: 'MobilePerfRank',
-        component: () => import('@/views/mobile/perf-rank/index.vue'),
-        meta: { title: '业绩排行' }
-      },
-      {
-        path: 'contract',
-        name: 'MobileContract',
-        component: () => import('@/views/mobile/contract/index.vue'),
-        meta: { title: '合同查询' }
       },
       {
         path: 'more',

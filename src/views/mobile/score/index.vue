@@ -42,6 +42,10 @@
       <div class="m-detail-link">查看每日积分明细 ›</div>
     </div>
 
+    <div v-if="rows.length" class="m-more">
+      {{ loadingMore ? '加载中…' : finished ? '没有更多了' : '上滑加载更多' }}
+    </div>
+
     <!-- 每日积分明细 -->
     <div v-if="detailVisible" class="m-mask" @click.self="detailVisible = false">
       <div class="m-sheet">
@@ -73,33 +77,33 @@
 import { onMounted, ref } from 'vue';
 import { scoreApi } from '@/api/panjia/score';
 import type { ScoreDetail, ScoreRecord } from '@/api/panjia/types';
+import { useScrollPagedList } from '@/hooks/useScrollPagedList';
 import { currentMonth, formatMoney } from '../utils';
 
 const month = ref(currentMonth());
-const loading = ref(false);
-const rows = ref<ScoreRecord[]>([]);
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detailMonth = ref('');
 const details = ref<ScoreDetail[]>([]);
 
-const load = async () => {
-  if (!month.value) return;
-  loading.value = true;
-  try {
+const { rows, loading, loadingMore, finished, reload } = useScrollPagedList<ScoreRecord>(
+  async (pageNum, pageSize) => {
     // 后端按日期解析（yyyy-MM-dd），月份统一转成当月 1 号
     const monthDate = `${month.value}-01`;
     const res: any = await scoreApi.myList({
       monthStart: monthDate,
       monthEnd: monthDate,
-      pageNum: 1,
-      pageSize: 50
+      pageNum,
+      pageSize
     });
-    rows.value = res.data?.rows ?? [];
-  } finally {
-    loading.value = false;
+    return { rows: res.data?.rows ?? [], total: res.data?.total ?? 0 };
   }
+);
+
+const load = async () => {
+  if (!month.value) return;
+  await reload();
 };
 
 /** 点击卡片加载该月每日积分明细（接口按 yyyy-MM） */

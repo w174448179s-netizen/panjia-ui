@@ -123,6 +123,12 @@
             </div>
           </div>
         </div>
+
+        <!-- 结佣明细：与 PC 端结佣追溯一致，仅本人数据 -->
+        <div class="m-detail-head" @click="goCommission">
+          <span>结佣明细</span>
+          <span class="m-detail-toggle">查看 ›</span>
+        </div>
       </div>
     </template>
   </div>
@@ -130,11 +136,18 @@
 
 <script setup lang="ts" name="MobilePayroll">
 import { computed, onMounted, ref, toRefs } from 'vue';
+import { useRouter } from 'vue-router';
 import { mySalaryApi, type ManualItem, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
 import { useDict } from '@/utils/dict';
-import { formatMoney } from '../utils';
+import { markSalaryVerified, formatMoney } from '../utils';
 
+const router = useRouter();
 const detailOpen = ref(true);
+
+/** 跳转结佣明细（带当前批次期间；页面内可再切换期间） */
+const goCommission = () => {
+  router.push({ path: '/m/payroll/commission', query: { period: batch.value?.period || '' } });
+};
 const {
   panjia_payroll_income_type: incomeTypeOptions,
   panjia_payroll_deduct_type: deductTypeOptions
@@ -350,6 +363,7 @@ const submitPassword = async () => {
     }
     await mySalaryApi.verifyPassword(password.value);
     stage.value = 'ready';
+    markSalaryVerified();
     await loadBatches();
   } catch (e: any) {
     errorText.value = e?.message || '密码验证失败';

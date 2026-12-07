@@ -1,5 +1,16 @@
 /** 移动端公共小工具 */
 
+/** 本次页面加载内是否已通过工资查询密码（刷新页面后需重新验证） */
+let salaryVerified = false;
+
+export function markSalaryVerified() {
+  salaryVerified = true;
+}
+
+export function isSalaryVerified() {
+  return salaryVerified;
+}
+
 /** 当前月份，格式 YYYY-MM */
 export function currentMonth(): string {
   const now = new Date();

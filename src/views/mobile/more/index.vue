@@ -8,11 +8,7 @@
 </template>
 
 <script setup lang="ts" name="MobileMore">
-const items = [
-  { path: '/m/performance', label: '业绩汇总' },
-  { path: '/m/perf-rank', label: '业绩排行' },
-  { path: '/m/contract', label: '合同查询' }
-];
+const items = [{ path: '/m/performance', label: '业绩汇总' }];
 </script>
 
 <style scoped>
