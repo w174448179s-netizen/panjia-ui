@@ -503,6 +503,10 @@ const summaryMethod = ({ columns }: any) => {
 
 /* ───────────── 导出（xlsx 七 sheet，与算薪批次弹窗导出同口径） ───────────── */
 const exportExcel = async () => {
+  if (!checkPermi(['payroll:detail:export'])) {
+    ElMessage.error('没有导出权限');
+    return;
+  }
   if (!viewDetails.value.length) return;
   const period = currentBatch.value?.period || '';
   // 并行拉业绩明细（新签+结佣），工资/人事/绩效从已有 details 取
