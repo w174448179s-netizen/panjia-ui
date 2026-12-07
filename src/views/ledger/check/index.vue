@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <div class="page-title">收支信息管理</div>
-        <div class="page-subtitle">银行流水与业务单据自动复核；出纳核对提交，总监批量审核</div>
+        <div class="page-subtitle">银行流水与业务单据自动复核；出纳核对提交后进入总监审核工作流</div>
       </div>
       <div class="page-actions">
         <el-date-picker
@@ -203,35 +203,9 @@
       <div class="list-header">
         <span class="list-title">月度核对单</span>
         <div class="flex-1" />
-        <el-button
-          type="success"
-          plain
-          v-hasPermi="['ledger:check:audit']"
-          :disabled="!selectedChecks.length"
-          @click="handleBatchAudit(true)"
-        >
-          批量通过（{{ selectedChecks.length }}）
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          v-hasPermi="['ledger:check:audit']"
-          :disabled="!selectedChecks.length"
-          @click="handleBatchAudit(false)"
-        >
-          批量驳回
-        </el-button>
       </div>
 
-      <el-table
-        v-loading="listLoading"
-        :data="checks"
-        border
-        size="small"
-        row-key="id"
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="46" align="center" :selectable="canSelect" />
+      <el-table v-loading="listLoading" :data="checks" border size="small" row-key="id">
         <el-table-column prop="checkNo" label="核对单号" width="150" show-overflow-tooltip />
         <el-table-column prop="period" label="归属月" width="100" align="center" />
         <el-table-column label="状态" width="100" align="center">
@@ -334,7 +308,6 @@ const listLoading = ref(false);
 const matching = ref(false);
 const summary = ref<CheckSummary | null>(null);
 const checks = ref<LedgerCheck[]>([]);
-const selectedChecks = ref<LedgerCheck[]>([]);
 const activeTab = ref('corp');
 const query = reactive({ pageNum: 1, pageSize: 20 });
 
@@ -370,6 +343,7 @@ const matchTagType = (status?: string) => {
 const bizLabel = (type?: string) => {
   if (type === 'REIMBURSE') return '报销';
   if (type === 'REFERRAL') return '推荐奖';
+  if (type === 'DEPT_EXPENSE') return '部门费用支出（手续费）';
   return type || '';
 };
 
@@ -414,7 +388,6 @@ async function loadList() {
 }
 
 function loadAll() {
-  selectedChecks.value = [];
   loadSummary();
   loadList();
 }
@@ -462,48 +435,6 @@ async function handleSubmit(row: any) {
     loadAll();
   } catch (e: any) {
     ElMessage.error(e?.message || '提交失败');
-  }
-}
-
-function handleSelectionChange(rows: LedgerCheck[]) {
-  selectedChecks.value = rows;
-}
-
-function canSelect(row: LedgerCheck) {
-  return row.status === 'SUBMITTED';
-}
-
-async function handleBatchAudit(approve: boolean) {
-  if (!selectedChecks.value.length) {
-    ElMessage.warning('请勾选待审核的核对单');
-    return;
-  }
-  let remark = '';
-  try {
-    const result = await ElMessageBox.prompt(
-      approve ? '确认批量审核通过？通过后将补齐报销成本到部门收支表。' : '请输入驳回原因',
-      approve ? '批量通过' : '批量驳回',
-      {
-        type: approve ? 'success' : 'warning',
-        confirmButtonText: approve ? '确认通过' : '确认驳回',
-        cancelButtonText: '取消',
-        inputValidator: approve ? undefined : (value) => (value && value.trim() ? true : '驳回原因不能为空')
-      }
-    );
-    remark = result.value || '';
-  } catch {
-    return;
-  }
-  try {
-    const count = await checkApi.batchAudit({
-      ids: selectedChecks.value.map((row) => row.id),
-      approve,
-      remark: remark.trim() || undefined
-    });
-    ElMessage.success(`已${approve ? '通过' : '驳回'} ${count} 笔核对单`);
-    loadAll();
-  } catch (e: any) {
-    ElMessage.error(e?.message || '批量审核失败');
   }
 }
 

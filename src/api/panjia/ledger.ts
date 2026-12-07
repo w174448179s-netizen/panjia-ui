@@ -93,10 +93,8 @@ export interface LedgerDrilldownRow {
   deptId?: LedgerId;
   deptName?: string;
   direction?: LedgerDirection;
-  /** 该月计入金额（房租按覆盖月数分摊后） */
+  /** 该月计入金额（房租为月租金，按月整笔计入） */
   amount?: number;
-  /** 原始登记金额（房租为一次性支付总额） */
-  originalAmount?: number;
   startDate?: string;
   endDate?: string;
   sourceType?: string;

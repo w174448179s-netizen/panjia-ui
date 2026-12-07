@@ -29,7 +29,6 @@
         <el-form-item label="申请门店">
           <PanjiaDeptSelect
             v-model="query.deptId"
-            :scope="false"
             leaf-only
             placeholder="全部门店"
             width="180px"
@@ -77,8 +76,8 @@
             <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="付款账户" width="100" align="center">
-          <template #default="{ row }">{{ payAccountLabel(row.paymentAccountType) }}</template>
+        <el-table-column label="付款账户" width="120" align="center">
+          <template #default="{ row }">{{ row.paymentAccountName || payAccountLabel(row.paymentAccountType) }}</template>
         </el-table-column>
         <el-table-column prop="transactionSerialNo" label="交易流水号" width="160" show-overflow-tooltip />
         <el-table-column prop="createTime" label="申请时间" width="155" align="center">
@@ -94,15 +93,6 @@
               @click="handleWithdraw(row)"
             >
               撤回
-            </el-button>
-            <el-button
-              v-if="row.status === 'SUBMITTED'"
-              link
-              type="primary"
-              v-hasPermi="['ledger:referral:audit']"
-              @click="openAudit(row)"
-            >
-              审核
             </el-button>
             <el-button
               v-if="row.status === 'APPROVED'"
@@ -190,7 +180,7 @@
             <el-date-picker v-model="form.newSignDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 220px" />
           </el-form-item>
           <el-form-item label="业绩归属门店" required>
-            <PanjiaDeptSelect v-model="form.newSignDeptId" :scope="false" leaf-only placeholder="选择门店" width="220px" />
+            <PanjiaDeptSelect v-model="form.newSignDeptId" leaf-only placeholder="选择门店" width="220px" />
           </el-form-item>
         </template>
 
@@ -244,38 +234,6 @@
       </template>
     </el-dialog>
 
-    <!-- 总监审核 -->
-    <el-dialog v-model="auditVisible" title="总监审核" width="560px" destroy-on-close>
-      <el-form :model="auditForm" label-width="110px">
-        <el-form-item label="推荐奖单号">
-          <span>{{ auditTarget?.applyNo }}</span>
-        </el-form-item>
-        <el-form-item label="合同号">{{ auditTarget?.contractNo }}</el-form-item>
-        <el-form-item label="支出金额">
-          <span class="amount-strong">￥{{ formatMoney(auditTarget?.totalAmount) }}</span>
-        </el-form-item>
-        <el-form-item label="审核结果" required>
-          <el-radio-group v-model="auditForm.action">
-            <el-radio value="PASS">审核通过</el-radio>
-            <el-radio value="REJECT">驳回</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="auditForm.action === 'PASS'" label="付款账户" required>
-          <el-radio-group v-model="auditForm.paymentAccountType">
-            <el-radio value="CORP">对公账户（民生银行）</el-radio>
-            <el-radio value="CCB">建行私卡</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="审核意见">
-          <el-input v-model.trim="auditForm.comment" type="textarea" :rows="2" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="auditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitAudit">提交审核</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 出纳确认转账 -->
     <el-dialog v-model="paidVisible" title="确认已转账" width="620px" destroy-on-close>
       <el-form :model="paidForm" label-width="110px">
@@ -284,11 +242,21 @@
           <span class="paid-amount">￥{{ formatMoney(paidTarget?.totalAmount) }}</span>
         </el-form-item>
         <el-form-item label="付款账户" required>
-          <el-radio-group v-model="paidForm.paymentAccountType" :disabled="!!paidTarget?.paymentAccountType">
+          <span v-if="paidTarget?.paymentAccountName" class="paid-account-name">
+            {{ paidTarget.paymentAccountName }}
+            <el-tag size="small" type="info" class="ml8">总监审核指定</el-tag>
+          </span>
+          <el-radio-group
+            v-else
+            v-model="paidForm.paymentAccountType"
+            :disabled="!!paidTarget?.paymentAccountType"
+          >
             <el-radio value="CORP">对公账户（民生银行）</el-radio>
             <el-radio value="CCB">建行私卡</el-radio>
           </el-radio-group>
-          <div v-if="paidTarget?.paymentAccountType" class="node-hint">总监审核已指定付款账户，不可修改。</div>
+          <div v-if="!paidTarget?.paymentAccountName && paidTarget?.paymentAccountType" class="node-hint">
+            总监审核已指定付款账户，不可修改。
+          </div>
         </el-form-item>
         <el-form-item label="转账时间" required>
           <el-date-picker
@@ -363,14 +331,16 @@
           <el-descriptions-item label="开户行">{{ detail.payeeBank || '—' }}</el-descriptions-item>
           <el-descriptions-item label="支付节点">{{ nodeLabel(detail.paymentNodeType) }}</el-descriptions-item>
           <el-descriptions-item label="节点时间">{{ nodeTimeText(detail) }}</el-descriptions-item>
-          <el-descriptions-item label="付款账户">{{ payAccountLabel(detail.paymentAccountType) }}</el-descriptions-item>
+          <el-descriptions-item label="付款账户">
+            {{ detail.paymentAccountName || payAccountLabel(detail.paymentAccountType) }}
+          </el-descriptions-item>
           <el-descriptions-item label="转账流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
           <el-descriptions-item label="转账时间">{{ formatTime(detail.paymentTime) }}</el-descriptions-item>
-          <el-descriptions-item label="出纳凭证">
-            {{ voucherCount(detail.voucherOssIds) ? `${voucherCount(detail.voucherOssIds)} 个附件` : '—' }}
+          <el-descriptions-item label="出纳凭证" :span="2">
+            <OssImageView :oss-ids="detail.voucherOssIds" />
           </el-descriptions-item>
-          <el-descriptions-item label="店长回执">
-            {{ voucherCount(detail.receiptOssIds) ? `${voucherCount(detail.receiptOssIds)} 个附件` : '—' }}
+          <el-descriptions-item label="店长回执" :span="2">
+            <OssImageView :oss-ids="detail.receiptOssIds" />
           </el-descriptions-item>
           <el-descriptions-item label="审批时间">{{ formatTime(detail.approveTime) }}</el-descriptions-item>
           <el-descriptions-item label="申请时间">{{ formatTime(detail.createTime) }}</el-descriptions-item>
@@ -413,6 +383,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import ImageUpload from '@/components/ImageUpload/index.vue';
+import OssImageView from '@/components/OssImageView/index.vue';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import { useUserStore } from '@/store/modules/user';
 import { referralApi } from '@/api/panjia/referral';
@@ -496,8 +467,6 @@ const formatMoney = (value?: number | string) => {
 };
 
 const formatTime = (value?: string) => (value ? String(value).replace('T', ' ').slice(0, 19) : '—');
-
-const voucherCount = (ossIds?: string) => (ossIds ? ossIds.split(',').filter(Boolean).length : 0);
 
 const getList = async () => {
   loading.value = true;
@@ -699,42 +668,6 @@ const handleVoid = async (row: any) => {
   }
 };
 
-// ---------------- 总监审核 ----------------
-const auditVisible = ref(false);
-const auditTarget = ref<ReferralApply | null>(null);
-const auditForm = reactive({
-  action: 'PASS' as 'PASS' | 'REJECT',
-  paymentAccountType: 'CORP' as ReferralPayAccount,
-  comment: ''
-});
-
-const openAudit = (row: any) => {
-  auditTarget.value = row;
-  auditForm.action = 'PASS';
-  auditForm.paymentAccountType = 'CORP';
-  auditForm.comment = '';
-  auditVisible.value = true;
-};
-
-const submitAudit = async () => {
-  if (!auditTarget.value) return;
-  submitting.value = true;
-  try {
-    await referralApi.audit(auditTarget.value.id, {
-      action: auditForm.action,
-      paymentAccountType: auditForm.action === 'PASS' ? auditForm.paymentAccountType : undefined,
-      comment: auditForm.comment || undefined
-    });
-    ElMessage.success(auditForm.action === 'PASS' ? '审核通过' : '已驳回');
-    auditVisible.value = false;
-    getList();
-  } catch (e: any) {
-    ElMessage.error(e?.message || '审核失败');
-  } finally {
-    submitting.value = false;
-  }
-};
-
 // ---------------- 出纳确认转账 ----------------
 const paidVisible = ref(false);
 const paidTarget = ref<ReferralApply | null>(null);
@@ -900,6 +833,14 @@ onMounted(() => {
     margin-left: 12px;
     font-weight: 600;
     color: var(--el-color-danger);
+  }
+
+  .paid-account-name {
+    font-weight: 600;
+  }
+
+  .ml8 {
+    margin-left: 8px;
   }
 
   .detail-section-title {

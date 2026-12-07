@@ -174,7 +174,7 @@
           <div class="preview-box">
             <div>生效期间：{{ previewText }}</div>
             <div v-if="isRentSubject" class="sub">
-              房租一次性支付多月时，报表按生效期间覆盖月数平均分摊，每月计入约 {{ rentMonthlyText }}（BR-005）。
+              房租按生效期间每个月各计入 {{ rentMonthlyText }}（BR-005），不按总额分摊。
             </div>
             <div v-else class="sub">
               跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。
@@ -332,16 +332,16 @@ const selectedSubject = computed(() =>
 );
 const isRentSubject = computed(() => selectedSubject.value?.subjectCode === 'ZC0203');
 const amountLabel = computed(() => {
-  if (isRentSubject.value) return '本期支付总房租金';
+  if (isRentSubject.value) return '每月房租金';
   return activeDirection.value === 'EXPENSE' ? '金额（支出）' : '金额（收入）';
 });
 
-/** 房租分摊：按生效期间覆盖的自然月数平均分摊 */
+/** 房租：生效期间覆盖的每个月各计入录入金额（月租金） */
 const rentMonthlyText = computed(() => {
   const range = previewRange.value;
   if (!range || form.amount == null) return '—';
   const months = countMonths(range[0], range[1]);
-  return `${(form.amount / months).toFixed(2)} 元（共 ${months} 个月）`;
+  return `${Number(form.amount).toFixed(2)} 元（共 ${months} 个月）`;
 });
 
 function countMonths(start: string, end: string) {

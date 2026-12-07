@@ -1,5 +1,6 @@
 import panjiaRequest from './index';
 import type { PageQuery, PageResult } from './types';
+import type { ReimbursePayAccount } from './reimburse';
 
 type ReferralId = string | number;
 
@@ -35,6 +36,8 @@ export interface ReferralApply {
   newSignDate?: string;
   newSignDeptId?: ReferralId;
   paymentAccountType?: ReferralPayAccount;
+  /** 总监审核指定的具体付款账户（花照天街公户 / 建设银行私卡等） */
+  paymentAccountName?: string;
   paymentTime?: string;
   transactionSerialNo?: string;
   voucherOssIds?: string;
@@ -119,11 +122,13 @@ export const referralApi = {
   withdraw(id: ReferralId) {
     return unwrap<void>(panjiaRequest.post(`/ledger/referral/${id}/withdraw`));
   },
-  audit(
-    id: ReferralId,
-    data: { action: 'PASS' | 'REJECT'; paymentAccountType?: ReferralPayAccount; comment?: string }
-  ) {
-    return unwrap<void>(panjiaRequest.post(`/ledger/referral/${id}/audit`, data));
+  /** 总监审核可选付款账户 */
+  payAccounts(id: ReferralId) {
+    return unwrap<ReimbursePayAccount[]>(panjiaRequest.get(`/ledger/referral/${id}/pay-accounts`));
+  },
+  /** 工作流待办审核前仅保存付款账户（审批仍由工作流引擎办理） */
+  saveAuditAccount(id: ReferralId, payAccountId: string | number) {
+    return unwrap<void>(panjiaRequest.post(`/ledger/referral/${id}/audit-account`, { payAccountId }));
   },
   confirmPaid(
     id: ReferralId,

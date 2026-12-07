@@ -32,9 +32,17 @@
           {{ detail.contractMatched ? '已在新签业绩中' : '未查询到（已补录）' }}
         </el-tag>
       </el-descriptions-item>
-      <el-descriptions-item label="付款账户">{{ payAccountLabel(detail.paymentAccountType) }}</el-descriptions-item>
+      <el-descriptions-item label="付款账户">
+        {{ detail.paymentAccountName || payAccountLabel(detail.paymentAccountType) }}
+      </el-descriptions-item>
       <el-descriptions-item label="交易流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
       <el-descriptions-item label="转账时间">{{ formatTime(detail.paymentTime) }}</el-descriptions-item>
+      <el-descriptions-item label="出纳凭证" :span="3">
+        <OssImageView :oss-ids="detail.voucherOssIds" />
+      </el-descriptions-item>
+      <el-descriptions-item label="店长回执" :span="3">
+        <OssImageView :oss-ids="detail.receiptOssIds" />
+      </el-descriptions-item>
       <el-descriptions-item label="备注" :span="3">{{ detail.remark || '—' }}</el-descriptions-item>
       <el-descriptions-item v-if="detail.voidReason" label="作废原因" :span="3">
         {{ detail.voidReason }}
@@ -58,6 +66,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { referralApi } from '@/api/panjia/referral';
 import type { ReferralApply } from '@/api/panjia/referral';
+import OssImageView from '@/components/OssImageView/index.vue';
 
 const props = defineProps<{ businessId: string | number }>();
 
@@ -90,7 +99,7 @@ const statusHint = computed(() => {
     return '总监审核通过后推荐奖作废；已转账的将回冲部门收支记录。';
   }
   if (detail.value.status === 'SUBMITTED') {
-    return '总监在此办理通过后，系统按支付节点推送出纳转账；付款账户可在「老客户推荐奖」页面审核时选择。';
+    return '总监在此选择付款账户并通过后，系统按支付节点推送出纳转账；出纳按指定账户付款。';
   }
   return '';
 });

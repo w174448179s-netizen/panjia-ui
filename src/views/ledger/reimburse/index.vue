@@ -29,7 +29,6 @@
         <el-form-item label="申请门店">
           <PanjiaDeptSelect
             v-model="query.deptId"
-            :scope="false"
             leaf-only
             placeholder="全部门店"
             width="180px"
@@ -83,15 +82,6 @@
         <el-table-column label="操作" width="290" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-            <el-button
-              v-if="row.status === 'SUBMITTED'"
-              link
-              type="success"
-              v-hasPermi="['ledger:reimburse:audit']"
-              @click="openAudit(row)"
-            >
-              审核
-            </el-button>
             <el-button
               v-if="row.status === 'SUBMITTED' && String(row.applicantId) === currentUserId"
               link
@@ -171,7 +161,6 @@
               <span v-else class="subject-leaf-hint">二级即末级，无需选择</span>
               <PanjiaDeptSelect
                 v-model="item.deptId"
-                :scope="false"
                 leaf-only
                 placeholder="承担店组"
                 width="170px"
@@ -301,50 +290,6 @@
       </template>
     </el-dialog>
 
-    <!-- 总监审核 -->
-    <el-dialog v-model="auditVisible" title="总监审核" width="640px" destroy-on-close>
-      <el-form :model="auditForm" label-width="110px">
-        <el-form-item label="报销单号">
-          <span>{{ auditTarget?.applyNo }}</span>
-          <span class="paid-amount">￥{{ formatMoney(auditTarget?.totalAmount) }}</span>
-        </el-form-item>
-        <el-form-item label="申请门店">{{ auditTarget?.deptName || '—' }}</el-form-item>
-        <el-form-item label="收款方">{{ auditTarget?.payeeName || '—' }}</el-form-item>
-        <el-form-item label="审核结果" required>
-          <el-radio-group v-model="auditForm.action">
-            <el-radio value="PASS">审核通过</el-radio>
-            <el-radio value="REJECT">驳回</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="auditForm.action === 'PASS'" label="付款账户" required>
-          <el-radio-group v-model="auditForm.payAccountId" class="pay-account-group">
-            <el-radio v-for="acc in payAccounts" :key="acc.id" :value="acc.id" class="pay-account-radio">
-              {{ acc.accountName }}
-              <el-tag size="small" :type="acc.accountType === 'CCB' ? 'info' : 'success'" class="ml8">
-                {{ acc.accountType === 'CCB' ? '私卡' : '对公' }}
-              </el-tag>
-              <el-tag v-if="acc.defaultAccount" size="small" type="warning" class="ml8">默认</el-tag>
-            </el-radio>
-          </el-radio-group>
-          <div class="form-tip">默认账户按申请门店自动带出，可按实际付款账户改选。</div>
-        </el-form-item>
-        <el-form-item label="审核意见">
-          <el-input
-            v-model.trim="auditForm.comment"
-            type="textarea"
-            :rows="2"
-            maxlength="500"
-            show-word-limit
-            placeholder="驳回时请填写原因"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="auditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitAudit">提交审核</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 详情 -->
     <el-drawer v-model="detailVisible" title="报销单详情" size="620px">
       <template v-if="detail">
@@ -364,8 +309,8 @@
           </el-descriptions-item>
           <el-descriptions-item label="交易流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
           <el-descriptions-item label="转账时间">{{ formatTime(detail.paymentTime) }}</el-descriptions-item>
-          <el-descriptions-item label="凭证附件">
-            {{ voucherCount(detail.voucherOssIds) ? `${voucherCount(detail.voucherOssIds)} 个附件` : '—' }}
+          <el-descriptions-item label="凭证附件" :span="2">
+            <OssImageView :oss-ids="detail.voucherOssIds" />
           </el-descriptions-item>
           <el-descriptions-item label="审批人">{{ detail.approverId ? detail.approverId : '—' }}</el-descriptions-item>
           <el-descriptions-item label="审批时间">{{ formatTime(detail.approveTime) }}</el-descriptions-item>
@@ -412,6 +357,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance } from 'element-plus';
 import ImageUpload from '@/components/ImageUpload/index.vue';
+import OssImageView from '@/components/OssImageView/index.vue';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import { useUserStore } from '@/store/modules/user';
 import { reimburseApi } from '@/api/panjia/reimburse';
@@ -419,7 +365,6 @@ import type {
   LedgerSubjectOption,
   MyPayeeCard,
   ReimburseApply,
-  ReimbursePayAccount,
   ReimburseQuery
 } from '@/api/panjia/reimburse';
 
@@ -481,8 +426,6 @@ const formatMoney = (value?: number | string) => {
 };
 
 const formatTime = (value?: string) => (value ? String(value).replace('T', ' ').slice(0, 19) : '—');
-
-const voucherCount = (ossIds?: string) => (ossIds ? ossIds.split(',').filter(Boolean).length : 0);
 
 /** 支出科目级联：二级科目列表（全量启用支出科目中 level=2） */
 const level2Options = computed(() => subjectOptions.value.filter((s) => s.level === 2));
@@ -719,55 +662,6 @@ const handleVoid = async (row: any) => {
     getList();
   } catch (e: any) {
     ElMessage.error(e?.message || '作废申请提交失败');
-  }
-};
-
-// ---------------- 总监审核 ----------------
-const auditVisible = ref(false);
-const auditTarget = ref<ReimburseApply | null>(null);
-const payAccounts = ref<ReimbursePayAccount[]>([]);
-const auditForm = reactive({
-  action: 'PASS' as 'PASS' | 'REJECT',
-  payAccountId: '' as string | number,
-  comment: ''
-});
-
-const openAudit = async (row: any) => {
-  auditTarget.value = row;
-  auditForm.action = 'PASS';
-  auditForm.payAccountId = '';
-  auditForm.comment = '';
-  auditVisible.value = true;
-  payAccounts.value = [];
-  try {
-    payAccounts.value = (await reimburseApi.payAccounts(row.id)) ?? [];
-    const defaultAccount = payAccounts.value.find((acc) => acc.defaultAccount);
-    auditForm.payAccountId = defaultAccount?.id ?? payAccounts.value[0]?.id ?? '';
-  } catch (e: any) {
-    ElMessage.error(e?.message || '付款账户加载失败');
-  }
-};
-
-const submitAudit = async () => {
-  if (!auditTarget.value) return;
-  if (auditForm.action === 'PASS' && !auditForm.payAccountId) {
-    ElMessage.warning('审核通过请选择付款账户');
-    return;
-  }
-  submitting.value = true;
-  try {
-    await reimburseApi.audit(auditTarget.value.id, {
-      action: auditForm.action,
-      payAccountId: auditForm.action === 'PASS' ? auditForm.payAccountId : undefined,
-      comment: auditForm.comment || undefined
-    });
-    ElMessage.success(auditForm.action === 'PASS' ? '审核已通过，已指定付款账户' : '已驳回');
-    auditVisible.value = false;
-    getList();
-  } catch (e: any) {
-    ElMessage.error(e?.message || '审核失败');
-  } finally {
-    submitting.value = false;
   }
 };
 

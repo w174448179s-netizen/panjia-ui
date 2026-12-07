@@ -111,6 +111,9 @@ export const checkApi = {
       panjiaRequest.get('/ledger/check/list', params as Record<string, unknown>)
     );
   },
+  detail(id: CheckId) {
+    return unwrap<LedgerCheck>(panjiaRequest.get(`/ledger/check/${id}`));
+  },
   summary(period: string) {
     return unwrap<CheckSummary>(panjiaRequest.get('/ledger/check/summary', { period }));
   },
@@ -119,9 +122,6 @@ export const checkApi = {
   },
   submit(id: CheckId) {
     return unwrap<void>(panjiaRequest.post(`/ledger/check/${id}/submit`));
-  },
-  batchAudit(data: { ids: CheckId[]; approve: boolean; remark?: string }) {
-    return unwrap<number>(panjiaRequest.post('/ledger/check/batch-audit', data));
   },
   autoMatch(period: string) {
     return unwrap<number>(panjiaRequest.post('/ledger/check/auto-match', undefined, { params: { period } }));

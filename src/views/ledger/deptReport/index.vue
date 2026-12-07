@@ -156,11 +156,6 @@
         <el-table-column label="计入金额" width="130" align="right">
           <template #default="{ row }">{{ displayMoney(row.amount) }}</template>
         </el-table-column>
-        <el-table-column label="原始登记金额" width="130" align="right">
-          <template #default="{ row }">
-            {{ row.originalAmount !== row.amount ? displayMoney(row.originalAmount) : '—' }}
-          </template>
-        </el-table-column>
         <el-table-column label="生效期间" width="200" align="center">
           <template #default="{ row }">{{ row.startDate || '—' }} ~ {{ row.endDate || '—' }}</template>
         </el-table-column>

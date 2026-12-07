@@ -97,12 +97,6 @@ export interface ReimbursePayAccount {
   defaultAccount?: boolean;
 }
 
-export interface ReimburseAuditData {
-  action: 'PASS' | 'REJECT';
-  payAccountId?: ReimburseId;
-  comment?: string;
-}
-
 export interface ReimburseCreateData {
   /** SELF=本人花名册卡 / MANUAL=手动填写 */
   payeeType: 'SELF' | 'MANUAL';
@@ -140,10 +134,6 @@ export const reimburseApi = {
   /** 总监审核可选付款账户 */
   payAccounts(id: ReimburseId) {
     return unwrap<ReimbursePayAccount[]>(panjiaRequest.get(`/ledger/reimburse/${id}/pay-accounts`));
-  },
-  /** 总监审核（通过时必须指定付款账户） */
-  audit(id: ReimburseId, data: ReimburseAuditData) {
-    return unwrap<void>(panjiaRequest.post(`/ledger/reimburse/${id}/audit`, data));
   },
   /** 工作流待办审核前仅保存付款账户（审批仍由工作流引擎办理） */
   saveAuditAccount(id: ReimburseId, payAccountId: ReimburseId) {

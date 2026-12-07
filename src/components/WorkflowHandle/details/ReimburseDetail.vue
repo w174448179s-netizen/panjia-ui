@@ -16,14 +16,25 @@
       <el-descriptions-item label="报销金额">{{ formatMoney(detail.totalAmount) }}</el-descriptions-item>
       <el-descriptions-item label="状态">{{ statusLabel(detail.status) }}</el-descriptions-item>
       <el-descriptions-item label="申请时间">{{ formatTime(detail.createTime) }}</el-descriptions-item>
-      <el-descriptions-item label="收款方">{{ detail.payeeName || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="收款账号">{{ detail.payeeAccountNo || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="开户行">{{ detail.payeeBank || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="收款方">
+        <span class="payee-text">{{ detail.payeeName || '—' }}</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="收款账号">
+        <span class="payee-text">{{ detail.payeeAccountNo || '—' }}</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="开户行">
+        <span class="payee-text">{{ detail.payeeBank || '—' }}</span>
+      </el-descriptions-item>
       <el-descriptions-item label="付款账户">
         {{ detail.paymentAccountName || payAccountLabel(detail.paymentAccountType) }}
       </el-descriptions-item>
       <el-descriptions-item label="交易流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="备注">{{ detail.remark || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="备注">
+        <span class="remark-text">{{ detail.remark || '—' }}</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="凭证附件" :span="3">
+        <OssImageView :oss-ids="detail.voucherOssIds" />
+      </el-descriptions-item>
       <el-descriptions-item v-if="detail.voidReason" label="作废原因" :span="3">
         {{ detail.voidReason }}
       </el-descriptions-item>
@@ -50,6 +61,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { reimburseApi } from '@/api/panjia/reimburse';
 import type { ReimburseApply } from '@/api/panjia/reimburse';
+import OssImageView from '@/components/OssImageView/index.vue';
 
 const props = defineProps<{ businessId: string | number }>();
 
@@ -108,6 +120,14 @@ onMounted(async () => {
 .reimburse-detail {
   .status-alert {
     margin-bottom: 12px;
+  }
+
+  .payee-text {
+    color: var(--el-color-primary);
+  }
+
+  .remark-text {
+    font-weight: 600;
   }
 
   .detail-table-title {
