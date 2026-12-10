@@ -44,9 +44,9 @@
       </div>
       <div class="m-hero">
         <span class="m-hero-num">
-          {{ isCommission ? formatMoney(summary?.totalCommissionAmount) : formatMoney(summary?.totalExpectAmount) }}
+          {{ isCommission ? formatMoney(summary?.totalCommissionAmount) : formatMoney(summary?.totalExpectConvertedAmount) }}
         </span>
-        <span class="m-hero-unit">{{ isCommission ? '结佣业绩合计（元）' : '新签业绩合计（元）' }}</span>
+        <span class="m-hero-unit">{{ isCommission ? '结佣业绩合计（元）' : '计薪业绩合计（元）' }}</span>
       </div>
       <div class="m-grid">
         <div>
@@ -57,16 +57,12 @@
           <label>计薪业绩（结佣）</label>
           <b>{{ formatMoney(summary?.totalCommissionConvertedAmount) }}</b>
         </div>
-        <div v-else>
-          <label>计薪业绩（折算）</label>
-          <b>{{ formatMoney(summary?.totalExpectConvertedAmount) }}</b>
-        </div>
       </div>
       <div class="m-foot">
         {{
           isCommission
             ? '按所选结佣月统计，结佣合计与列表一致；计薪业绩按类型系数折算'
-            : '合同全周期口径，新签合计与列表一致；计薪业绩按类型系数折算'
+            : '按新签月统计，卡片展示计薪业绩，按类型系数折算'
         }}
       </div>
     </div>
@@ -82,12 +78,12 @@
     >
       <div class="m-card-head">
         <span>{{ row.contractNo }}</span>
-        <span>{{ isCommission ? row.period : row.signDate || row.period }}</span>
+        <span>{{ row.period }}</span>
       </div>
 
       <div class="m-hero">
-        <span class="m-hero-num">{{ formatMoney(isCommission ? row.commissionAmount : row.expectAmount) }}</span>
-        <span class="m-hero-unit">{{ isCommission ? '结佣业绩（元）' : '新签业绩（元）' }}</span>
+        <span class="m-hero-num">{{ formatMoney(isCommission ? row.commissionAmount : row.expectConvertedAmount) }}</span>
+        <span class="m-hero-unit">{{ isCommission ? '结佣业绩（元）' : '计薪业绩（元）' }}</span>
       </div>
 
       <div class="m-info">
@@ -132,7 +128,7 @@
               <span class="m-tag">{{ item.roleType || item.roleName || '—' }}</span>
             </div>
             <div class="m-alloc-dept">{{ item.deptPath || '—' }}</div>
-            <div class="m-grid m-grid-3 m-alloc-grid">
+            <div class="m-alloc-grid">
               <div>
                 <label>归属月份</label>
                 <b>{{ item.period || '—' }}</b>
@@ -142,8 +138,12 @@
                 <b>{{ formatRatio(item.shareRatio) }}</b>
               </div>
               <div>
-                <label>新签业绩</label>
+                <label>新签业绩（原始）</label>
                 <b>{{ formatMoney(item.expectAmount) }}</b>
+              </div>
+              <div>
+                <label>计薪业绩（折算）</label>
+                <b>{{ formatMoney(item.expectConvertedAmount) }}</b>
               </div>
             </div>
           </div>
@@ -226,7 +226,7 @@ const clearPeriod = async () => {
   await load();
 };
 
-/** 点击合同卡片查看该单号下各经纪人的业绩分配（仅新签维度；明细看合同全周期） */
+/** 点击合同卡片查看该单号下该月各经纪人的业绩分配（仅新签维度） */
 const openDetail = async (row: PerformanceFactSearch) => {
   if (isCommission.value) return;
   const bizNo = resolveBizNo(row.bizType, row.contractNo, row.orderNo);
@@ -236,7 +236,7 @@ const openDetail = async (row: PerformanceFactSearch) => {
   detailVisible.value = true;
   detailLoading.value = true;
   try {
-    const res: any = await performanceApi.getSearchDetails({ bizNo });
+    const res: any = await performanceApi.getSearchDetails({ bizNo, period: row.period || undefined });
     detailRows.value = res.data ?? [];
   } finally {
     detailLoading.value = false;
@@ -300,6 +300,9 @@ onMounted(async () => {
 }
 
 .m-alloc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
   margin-top: 10px;
 
   label {

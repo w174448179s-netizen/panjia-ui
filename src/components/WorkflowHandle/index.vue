@@ -64,9 +64,11 @@
       />
       <el-descriptions class="cashier-desc" :column="2" border size="small">
         <el-descriptions-item label="单号">{{ task?.businessCode || task?.businessId || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="收款方">{{ cashierDetail?.payeeName || '—' }}</el-descriptions-item>
         <el-descriptions-item label="金额">{{ cashierAmountLabel }}</el-descriptions-item>
-        <el-descriptions-item label="付款账户">{{ cashierAccountLabel }}</el-descriptions-item>
+        <el-descriptions-item label="付款账户" :span="2">{{ cashierAccountLabel }}</el-descriptions-item>
+        <el-descriptions-item label="收款户名">{{ cashierDetail?.payeeName || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="卡号">{{ cashierDetail?.payeeAccountNo || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="支行信息" :span="2">{{ cashierDetail?.payeeBank || '—' }}</el-descriptions-item>
       </el-descriptions>
       <el-form :model="cashierForm" label-width="110px">
         <el-form-item v-if="!cashierDetail?.paymentAccountType" label="付款账户" required>

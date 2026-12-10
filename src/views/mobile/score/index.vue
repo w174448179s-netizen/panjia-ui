@@ -1,7 +1,7 @@
 <template>
   <div class="m-page">
     <div class="m-filter">
-      <input v-model="month" type="month" @change="load" />
+      <input v-model="month" type="month" :min="minMonth" :max="maxMonth" @change="load" />
       <button type="button" @click="load">刷新</button>
     </div>
 
@@ -75,12 +75,15 @@
 
 <script setup lang="ts" name="MobileScore">
 import { onMounted, ref } from 'vue';
+import { ElMessage } from 'element-plus';
 import { scoreApi } from '@/api/panjia/score';
 import type { ScoreDetail, ScoreRecord } from '@/api/panjia/types';
 import { useScrollPagedList } from '@/hooks/useScrollPagedList';
-import { currentMonth, formatMoney } from '../utils';
+import { currentMonth, formatMoney, recentMonthRange } from '../utils';
 
 const month = ref(currentMonth());
+/** 钉钉移动端仅允许查看近 2 个月的数据 */
+const [minMonth, maxMonth] = recentMonthRange(2);
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -103,6 +106,10 @@ const { rows, loading, loadingMore, finished, reload } = useScrollPagedList<Scor
 
 const load = async () => {
   if (!month.value) return;
+  if (month.value < minMonth || month.value > maxMonth) {
+    month.value = month.value < minMonth ? minMonth : maxMonth;
+    ElMessage.warning('仅可查看近 2 个月的积分数据');
+  }
   await reload();
 };
 

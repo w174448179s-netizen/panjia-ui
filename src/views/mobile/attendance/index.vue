@@ -1,7 +1,7 @@
 <template>
   <div class="m-page">
     <div class="m-filter">
-      <input v-model="month" type="month" @change="load" />
+      <input v-model="month" type="month" :min="minMonth" :max="maxMonth" @change="load" />
       <button type="button" @click="load">刷新</button>
     </div>
 
@@ -152,7 +152,7 @@ import { ElMessage } from 'element-plus';
 import { attendanceApi } from '@/api/panjia/attendance';
 import type { AttendanceDetail, AttendanceRecord } from '@/api/panjia/types';
 import { useScrollPagedList } from '@/hooks/useScrollPagedList';
-import { currentMonth, formatDays } from '../utils';
+import { currentMonth, formatDays, recentMonthRange } from '../utils';
 
 /** 可修改字段（与 PC 考勤修改申请、后端白名单一致） */
 const FIELD_DEFS = [
@@ -177,6 +177,8 @@ interface ApplyFieldRow {
 }
 
 const month = ref(currentMonth());
+/** 钉钉移动端仅允许查看近 2 个月的数据 */
+const [minMonth, maxMonth] = recentMonthRange(2);
 
 const { rows, loading, loadingMore, finished, reload } = useScrollPagedList<AttendanceRecord>(
   async (pageNum, pageSize) => {
@@ -253,6 +255,10 @@ const applySubmitting = ref(false);
 
 const load = async () => {
   if (!month.value) return;
+  if (month.value < minMonth || month.value > maxMonth) {
+    month.value = month.value < minMonth ? minMonth : maxMonth;
+    ElMessage.warning('仅可查看近 2 个月的考勤数据');
+  }
   await reload();
 };
 

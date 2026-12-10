@@ -466,7 +466,7 @@ export const performanceApi = {
 
   // 业绩查询·合同下明细（查看详情弹窗；bizNo=列表行展示的合同号/订单号，
   // 一手房/房产金融/家装荐客传订单号，其余传合同号，空则订单号；明细覆盖合同全周期）
-  getSearchDetails: (params: { bizNo: string }) =>
+  getSearchDetails: (params: { bizNo: string; period?: string }) =>
     panjiaRequest.get<PerformanceSearchDetailRow[]>('/perf/fact/search/details', params),
 
   // 业绩汇总报表（按月/季/年 + 员工聚合新签业绩；经纪人本人、店长本店、总监全员）

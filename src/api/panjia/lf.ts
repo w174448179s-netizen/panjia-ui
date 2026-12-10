@@ -95,6 +95,12 @@ export interface LfMatchResult {
   diffAmount?: number;
   flowRowCount?: number;
   matchStatus?: string;
+  /** AUTO=自动，MANUAL=手工匹配 */
+  matchMode?: string;
+  autoMatchStatus?: string;
+  remark?: string;
+  operatorName?: string;
+  operateTime?: string;
   lastMatchTime?: string;
 }
 
@@ -104,6 +110,11 @@ export interface LfDiffDetail {
   receivedAmount?: number;
   diffAmount?: number;
   matchStatus?: string;
+  matchMode?: string;
+  autoMatchStatus?: string;
+  remark?: string;
+  operatorName?: string;
+  operateTime?: string;
   flowLines: LfDiffFlowLine[];
   receivedLines: LfDiffReceivedLine[];
 }
@@ -186,6 +197,9 @@ export const lfApi = {
   },
   diffDetail(contractNo: string) {
     return unwrap<LfDiffDetail>(panjiaRequest.get('/ledger/lf/diff/detail', { contractNo }));
+  },
+  manualMatch(contractNo: string, remark: string) {
+    return unwrap<LfMatchResult>(panjiaRequest.put('/ledger/lf/diff/manual', { contractNo, remark }));
   },
   exportStatements(params: LfStatementQuery) {
     return download('/api/panjia/ledger/lf/export', params, '理房通流水.xlsx');

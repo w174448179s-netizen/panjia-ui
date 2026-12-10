@@ -4,6 +4,12 @@
       <div class="page-content">
         <!-- 筛选条件 -->
         <el-form class="filter-form" :inline="true" :model="queryParams" @submit.prevent>
+          <el-form-item label="时间维度" prop="dateType">
+            <el-radio-group v-model="queryParams.dateType" @change="handleDimensionChange">
+              <el-radio-button value="SIGN">按新签日期</el-radio-button>
+              <el-radio-button value="COMMISSION">按结佣日期</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
           <el-form-item label="期间" prop="period">
             <el-date-picker
               v-model="queryParams.period"
@@ -14,11 +20,8 @@
               style="width: 160px"
               @change="handleScopeChange"
             />
-            <!-- 口径说明：列表行为「合同全周期」，汇总条三个合计则各按自身归属月 -->
-            <el-tooltip
-              placement="top"
-              content="列表展示「该月有业绩的合同」，其新签/实收按合同全周期汇总（含其他月份签约的新签）；而汇总条的新签/实收/结佣合计各按自身归属月（新签月/实收月/结佣月）统计。若需严格按当月排名，请查看业绩汇总 / 业绩排行。"
-            >
+            <!-- 口径说明：随所选时间维度变化（新签月 / 结佣月） -->
+            <el-tooltip placement="top" :content="periodHint">
               <el-icon class="field-hint"><QuestionFilled /></el-icon>
             </el-tooltip>
           </el-form-item>
@@ -94,21 +97,24 @@
           </el-form-item>
         </el-form>
 
-        <!-- 汇总条：三个指标各按自身归属月统计（新签月/实收月/结佣月），跨页全量；
-             列表行为「合同全周期」口径，因此合计不等于当前页列表行之和 -->
+        <!-- 汇总条：随所选时间维度展示（新签月 / 结佣月），跨页全量 -->
         <div class="summary-bar">
           <span class="summary-text">
-            共 <b>{{ summary.contractCount }}</b> 个合同 ·
-            新签合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalExpectAmount) }}</b><span
-              class="summary-sub"
-            >（计薪业绩 {{ formatMoney(summary.totalExpectConvertedAmount) }}）</span>
-            <template v-if="canSeeRealAmount">
-               · 实收合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalRealAmount) }}</b>
+            <template v-if="isCommission">
+              共 <b>{{ summary.contractCount }}</b> 条结佣记录 ·
+              结佣合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalCommissionAmount) }}</b><span
+                class="summary-sub"
+              >（计薪业绩 {{ formatMoney(summary.totalCommissionConvertedAmount) }}）</span>
             </template>
-             · 结佣合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalCommissionAmount) }}</b><span
-              class="summary-sub"
-            >（计薪业绩 {{ formatMoney(summary.totalCommissionConvertedAmount) }}）</span>
-            <span class="summary-hint">｜合计按各指标归属月统计</span>
+            <template v-else>
+              共 <b>{{ summary.contractCount }}</b> 个合同 ·
+              新签合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalExpectAmount) }}</b><span
+                class="summary-sub"
+              >（计薪业绩 {{ formatMoney(summary.totalExpectConvertedAmount) }}）</span>
+              <template v-if="canSeeRealAmount">
+                · 实收合计<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-red">{{ formatMoney(summary.totalRealAmount) }}</b>
+              </template>
+            </template>
           </span>
         </div>
 
@@ -123,7 +129,7 @@
           <el-table-column label="合同号/订单号" align="center" min-width="150" show-overflow-tooltip>
             <template #default="{ row }">
               <el-button
-                v-if="resolveBizNo(row.bizType, row.contractNo, row.orderNo)"
+                v-if="!isCommission && resolveBizNo(row.bizType, row.contractNo, row.orderNo)"
                 type="primary"
                 link
                 class="no-click"
@@ -131,6 +137,9 @@
               >
                 {{ resolveBizNo(row.bizType, row.contractNo, row.orderNo) }}
               </el-button>
+              <span v-else-if="resolveBizNo(row.bizType, row.contractNo, row.orderNo)">
+                {{ resolveBizNo(row.bizType, row.contractNo, row.orderNo) }}
+              </span>
               <span v-else class="amount-gray">—</span>
             </template>
           </el-table-column>
@@ -140,13 +149,13 @@
           <el-table-column label="物业地址" align="center" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">{{ row.propertyAddress || '—' }}</template>
           </el-table-column>
-          <el-table-column label="期间" align="center" prop="period" width="90" />
+          <el-table-column :label="isCommission ? '结佣月' : '新签月'" align="center" prop="period" width="90" />
           <el-table-column label="签约日期" align="center" width="170" show-overflow-tooltip>
             <template #default="{ row }">{{ formatDate(row.signDate) }}</template>
           </el-table-column>
 
           <!-- 新签业绩：未调整只显示本值；已调整显示「原值 → 调整后业绩」（同实收明细） -->
-          <el-table-column label="新签业绩" align="right" width="200">
+          <el-table-column v-if="!isCommission" label="新签业绩" align="right" width="200">
             <template #default="{ row }">
               <template v-if="isExpectAdjusted(row)">
                 <span class="amount-strike">{{ formatMoney(row.expectOriginalAmount) }}</span>
@@ -159,7 +168,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="计薪业绩" align="right" width="190">
+          <el-table-column v-if="!isCommission" label="计薪业绩" align="right" width="190">
             <template #default="{ row }">
               <template v-if="isExpectAdjusted(row)">
                 <span class="amount-strike">{{ formatMoney(row.originalExpectConvertedAmount) }}</span>
@@ -170,7 +179,7 @@
             </template>
           </el-table-column>
           <!-- 实收业绩：实收调整（含联动）生效时展示「原值 → 调整后值」，同新签口径 -->
-          <el-table-column v-if="canSeeRealAmount" label="实收业绩" align="right" width="200">
+          <el-table-column v-if="!isCommission && canSeeRealAmount" label="实收业绩" align="right" width="200">
             <template #default="{ row }">
               <template v-if="isRealAdjusted(row)">
                 <span class="amount-strike">{{ formatMoney(row.realOriginalAmount) }}</span>
@@ -181,7 +190,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="调整单状态" align="center" width="110">
+          <el-table-column v-if="!isCommission" label="调整单状态" align="center" width="110">
             <template #default="{ row }">
               <el-tag v-if="row.adjustStatus" :type="adjustStatusTagType(row.adjustStatus)" size="small">
                 {{ adjustStatusMap[row.adjustStatus] ?? row.adjustStatus }}
@@ -190,7 +199,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="实收审批" align="center" width="110">
+          <el-table-column v-if="!isCommission" label="实收审批" align="center" width="110">
             <template #default="{ row }">
               <el-tag v-if="row.receivedStatus" :type="receivedStatusTagType(row.receivedStatus)" size="small">
                 {{ receivedStatusMap[row.receivedStatus] ?? row.receivedStatus }}
@@ -461,6 +470,8 @@ const { deptLocked, defaultDeptId } = useDeptScope();
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 20,
+  // 时间维度：SIGN=按新签日期，COMMISSION=按结佣日期
+  dateType: 'SIGN' as 'SIGN' | 'COMMISSION',
   period: undefined as string | undefined,
   deptId: undefined as string | undefined,
   employeeId: undefined as string | undefined,
@@ -485,7 +496,7 @@ const loading = ref(false);
 const tableData = ref<PerformanceFactSearch[]>([]);
 const total = ref(0);
 /** 汇总条：后端按过滤后全集返回（跨页全局，不随分页变化）；实收汇总无权限时后端不下发。
- *  三个指标各按自身归属月统计（新签＝新签月、实收＝实收月、结佣＝结佣月） */
+ *  按新签日期时为新签/实收合计；按结佣日期时为结佣合计。 */
 const emptySummary = () => ({
   contractCount: 0,
   totalExpectAmount: 0,
@@ -495,7 +506,7 @@ const emptySummary = () => ({
   totalCommissionConvertedAmount: 0,
 });
 const summary = ref(emptySummary());
-/** 汇总条月份标注：三个合计均按所选期间（各自归属月）统计；未选期间时标注「全期间」 */
+/** 汇总条月份标注：按所选期间（新签月/结佣月）统计；未选期间时标注「全期间」 */
 const summaryPeriodLabel = computed(() => queryParams.period || '全期间');
 /** 类型下拉选项：随期间/部门数据范围实时变化（与列表同权限口径） */
 const bizTypeOptions = ref<string[]>([]);
@@ -519,11 +530,22 @@ const loadBizTypes = async () => {
   }
 };
 
+/** 当前时间维度是否为按结佣日期 */
+const isCommission = computed(() => queryParams.dateType === 'COMMISSION');
+
+/** 期间字段口径说明：随所选时间维度切换 */
+const periodHint = computed(() =>
+  isCommission.value
+    ? '按结佣日期查询：列表展示所选结佣月有结佣明细的合同/订单，金额为该结佣月的结佣金额；该维度不支持查看经纪人业绩分配明细。'
+    : '按新签日期查询：列表展示所选新签月有新签业绩的合同/订单，金额为该新签月的归属金额；点击合同号可查看该月经纪人业绩分配。'
+);
+
 const getList = async () => {
   loading.value = true;
   try {
     const res = await performanceApi.searchByContract({
       period: queryParams.period,
+      dateType: queryParams.dateType,
       // 经纪人走后端本人 employeeId 口径，不传部门/员工筛选
       deptId: isAgent.value ? undefined : queryParams.deptId,
       employeeId: isAgent.value ? undefined : queryParams.employeeId,
@@ -560,6 +582,11 @@ const handleQuery = () => {
   getList();
 };
 
+/** 切换时间维度（按新签日期 / 按结佣日期）：回到第一页重新查询 */
+const handleDimensionChange = () => {
+  handleQuery();
+};
+
 /** 期间/部门范围变化：先按新范围刷新类型选项（顺带剔除失效选中），再触发查询 */
 const handleScopeChange = () => {
   loadBizTypes().then(handleQuery);
@@ -573,6 +600,7 @@ const handleDeptChange = () => {
 
 const resetQuery = () => {
   queryParams.period = undefined;
+  queryParams.dateType = 'SIGN';
   // 受限角色重置回本部门默认值，不能清空为"全部"
   queryParams.deptId = defaultDeptId();
   clearEmployeeFilter();
@@ -668,6 +696,7 @@ const commissionStatusMap: Record<string, string> = {
   LOCKED: '已锁定',
   REJECTED: '已驳回',
   CANCELLED: '已作废',
+  PENDING: '待结佣',
 };
 const commissionStatusTagType = (status: string): TagType => {
   const map: Record<string, TagType> = {
@@ -677,6 +706,7 @@ const commissionStatusTagType = (status: string): TagType => {
     LOCKED: 'success',
     REJECTED: 'danger',
     CANCELLED: 'info',
+    PENDING: 'warning',
   };
   return map[status] ?? 'info';
 };
@@ -730,7 +760,8 @@ const openDetail = async (row: PerformanceFactSearch) => {
   detailDialog.visible = true;
   detailLoading.value = true;
   try {
-    const res = await performanceApi.getSearchDetails({ bizNo });
+    // 明细期间与列表查询期间保持一致：未选期间时查全周期，避免新签月之外的实收被过滤掉
+    const res = await performanceApi.getSearchDetails({ bizNo, period: queryParams.period || undefined });
     detailList.value = res.data ?? [];
   } catch (e) {
     console.error('[search] 合同明细加载失败', e);

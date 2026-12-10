@@ -441,7 +441,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="diffVisible" title="理房通流水与实收差异" width="980px">
+    <el-dialog v-model="diffVisible" title="理房通流水与实收差异" width="min(1240px, 94vw)">
       <div class="diff-toolbar">
         <el-select
           v-model="diffQuery.storeDeptId"
@@ -487,6 +487,9 @@
         <el-table-column label="匹配时间" width="160" align="center">
           <template #default="{ row }">{{ formatTime(row.lastMatchTime) }}</template>
         </el-table-column>
+        <el-table-column label="备注" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.remark || '-' }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="100" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDiffDetail(row.contractNo)">查看明细</el-button>
@@ -524,6 +527,18 @@
             </span>
           </el-descriptions-item>
         </el-descriptions>
+
+        <div v-if="diffDetail?.matchMode === 'MANUAL'" class="manual-box">
+          <el-descriptions :column="3" border size="small">
+            <el-descriptions-item label="匹配方式">手工匹配</el-descriptions-item>
+            <el-descriptions-item label="操作人">{{ diffDetail.operatorName || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="操作时间">{{ formatTime(diffDetail.operateTime) }}</el-descriptions-item>
+            <el-descriptions-item label="原因" :span="3">{{ diffDetail.remark || '-' }}</el-descriptions-item>
+          </el-descriptions>
+        </div>
+        <div v-else-if="diffDetail?.matchStatus === 'AMOUNT_DIFF' && canManualMatch" class="manual-box">
+          <el-button type="primary" plain icon="Edit" @click="handleManualMatch">手工匹配</el-button>
+        </div>
 
         <div class="detail-title">理房通流水</div>
         <el-table :data="diffDetail?.flowLines || []" border size="small" max-height="260">
@@ -610,7 +625,8 @@ const matchStatusOptions = [
   { label: '容差匹配', value: 'TOLERANCE_MATCH' },
   { label: '金额差异', value: 'AMOUNT_DIFF' },
   { label: '未找到实收', value: 'NOT_FOUND' },
-  { label: '待补新签角色人', value: 'PENDING_SIGN_ROLE' }
+  { label: '待补新签角色人', value: 'PENDING_SIGN_ROLE' },
+  { label: '手工匹配', value: 'MANUAL_MATCHED' }
 ];
 
 const storeOptions = computed(() => {
@@ -691,6 +707,7 @@ const diffQuery = reactive({ matchStatus: '', contractNo: '', storeDeptId: undef
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const diffDetail = ref<LfDiffDetail | null>(null);
+const canManualMatch = computed(() => checkPermi(['ledger:lf:match']));
 
 const allocStoreId = computed(() => {
   const ids = new Set(allocRows.value.map((r) => String(r.storeDeptId || '')));
@@ -977,6 +994,23 @@ async function openDiffDetail(contractNo: string) {
   }
 }
 
+async function handleManualMatch() {
+  const contractNo = diffDetail.value?.contractNo;
+  if (!contractNo) return;
+  const res = await ElMessageBox.prompt('请填写手工匹配原因', '手工匹配', {
+    inputType: 'textarea',
+    inputPlaceholder: '例如：金融分润流水归属该合同，二手实收不属于理房通渠道',
+    inputValidator: (value: string) => (value && value.trim() ? true : '原因不能为空'),
+    confirmButtonText: '确定',
+    cancelButtonText: '取消'
+  }).catch(() => null);
+  if (!res) return;
+  await lfApi.manualMatch(contractNo, String(res.value).trim());
+  ElMessage.success('已标记为手工匹配');
+  await openDiffDetail(contractNo);
+  await loadDiff();
+}
+
 function handleExport() {
   lfApi.exportStatements({ ...query });
 }
@@ -1012,6 +1046,7 @@ function matchTagType(value?: string) {
   if (value === 'TOLERANCE_MATCH') return 'danger';
   if (value === 'AMOUNT_DIFF') return 'warning';
   if (value === 'NOT_FOUND') return 'danger';
+  if (value === 'MANUAL_MATCHED') return 'success';
   return 'info';
 }
 
@@ -1202,5 +1237,9 @@ onBeforeUnmount(() => {
 .detail-title {
   margin: 16px 0 8px;
   font-weight: 600;
+}
+
+.manual-box {
+  margin-top: 12px;
 }
 </style>
