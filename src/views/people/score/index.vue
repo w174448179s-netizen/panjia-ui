@@ -70,6 +70,7 @@
               <!-- 通过/驳回已收敛到「我的待办」（score_approval 工作流，总监24h未审自动通过） -->
               <el-button
                 v-if="approvalInfo.status !== 'SUBMITTED' && approvalInfo.status !== 'APPROVED'"
+                v-hasPermi="['people:score:submit']"
                 type="warning"
                 plain
                 icon="Position"
@@ -151,6 +152,7 @@
               placement="top"
             >
               <el-button
+                v-hasPermi="['people:score:edit']"
                 link
                 type="primary"
                 size="small"

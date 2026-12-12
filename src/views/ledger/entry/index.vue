@@ -18,8 +18,8 @@
         />
         <PanjiaDeptSelect
           v-model="query.deptId"
-          :scope="false"
           leaf-only
+          allow-root
           placeholder="全部末级部门"
           width="200px"
           @change="loadEntries"
@@ -43,9 +43,9 @@
         <el-button type="primary" icon="Plus" v-hasPermi="['ledger:entry:add']" @click="handleAdd">
           新增录入
         </el-button>
-        <el-button icon="Upload" v-hasPermi="['ledger:entry:add']" @click="openImport">导入</el-button>
-        <el-button icon="Download" v-hasPermi="['ledger:entry:list']" @click="handleExport">导出</el-button>
-        <el-button icon="Document" v-hasPermi="['ledger:entry:list']" @click="handleDownloadTemplate">
+        <el-button icon="Upload" v-hasPermi="['ledger:entry:import']" @click="openImport">导入</el-button>
+        <el-button icon="Download" v-hasPermi="['ledger:entry:export']" @click="handleExport">导出</el-button>
+        <el-button icon="Document" v-hasPermi="['ledger:entry:template']" @click="handleDownloadTemplate">
           下载模板
         </el-button>
       </div>
@@ -60,6 +60,7 @@
       />
 
       <el-table v-loading="loading" :data="entries" border size="small">
+        <el-table-column prop="sourceSerialNo" label="记账流水号" width="190" show-overflow-tooltip />
         <el-table-column label="收支科目" min-width="220">
           <template #default="{ row }">
             <span class="subject-path">{{ row.subjectPath || row.subjectName }}</span>
@@ -101,6 +102,14 @@
       destroy-on-close
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+        <el-form-item label="记账流水号">
+          <el-input
+            v-model="form.sourceSerialNo"
+            placeholder="不填将自动生成（年月日时分秒+5位随机数）"
+            maxlength="100"
+            clearable
+          />
+        </el-form-item>
         <el-form-item label="收支科目" prop="subjectId">
           <el-tree-select
             v-model="form.subjectId"
@@ -121,11 +130,12 @@
             v-model="form.deptId"
             :scope="false"
             leaf-only
-            placeholder="仅可选择末级部门"
+            allow-root
+            placeholder="末级部门或天街地产总部"
             @change="handleDeptChange"
           />
         </el-form-item>
-        <el-form-item :label="activeDirection === 'EXPENSE' ? '金额（支出）' : '金额（收入）'" prop="amount">
+        <el-form-item :label="amountLabel" prop="amount">
           <el-input-number
             v-model="form.amount"
             :precision="2"
@@ -136,7 +146,7 @@
             style="width: 220px"
           />
           <span class="form-tip inline">
-            {{ activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
+            {{ isRentSubject ? '填写本合同一次性支付的总房租金' : activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
           </span>
         </el-form-item>
 
@@ -163,7 +173,12 @@
         <el-form-item label="计入说明">
           <div class="preview-box">
             <div>生效期间：{{ previewText }}</div>
-            <div class="sub">跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。</div>
+            <div v-if="isRentSubject" class="sub">
+              房租按生效期间每个月各计入 {{ rentMonthlyText }}（BR-005），不按总额分摊。
+            </div>
+            <div v-else class="sub">
+              跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。
+            </div>
           </div>
         </el-form-item>
         <el-form-item label="备注">
@@ -182,7 +197,7 @@
         :closable="false"
         show-icon
         class="import-tip"
-        title="表格列：方向 / 科目路径 / 部门 / 金额 / 生效日期 / 失效日期 / 备注。方向可留空（按科目自动判定），科目路径按「一级/二级/三级」填写，部门必须是末级部门。"
+        title="表格列：记账流水号 / 方向 / 科目路径 / 部门 / 金额 / 生效日期 / 失效日期 / 备注。记账流水号可不填（自动生成），方向可留空（按科目自动判定），科目路径按「一级/二级/三级」填写，部门必须是末级部门。"
       />
       <el-upload
         drag
@@ -237,6 +252,7 @@ const query = reactive({
 
 interface EntryForm {
   id?: string | number;
+  sourceSerialNo?: string;
   subjectId: string | number | null;
   deptId: string | number | null;
   amount: number | null;
@@ -247,6 +263,7 @@ interface EntryForm {
 }
 
 const form = reactive<EntryForm>({
+  sourceSerialNo: '',
   subjectId: null,
   deptId: null,
   amount: null,
@@ -309,6 +326,30 @@ const previewText = computed(() => {
   return `${range[0]} ~ ${range[1]}（含当天）`;
 });
 
+/** 当前选中科目（用于识别房租科目 ZC0203） */
+const selectedSubject = computed(() =>
+  subjects.value.find((s) => String(s.id) === String(form.subjectId))
+);
+const isRentSubject = computed(() => selectedSubject.value?.subjectCode === 'ZC0203');
+const amountLabel = computed(() => {
+  if (isRentSubject.value) return '每月房租金';
+  return activeDirection.value === 'EXPENSE' ? '金额（支出）' : '金额（收入）';
+});
+
+/** 房租：生效期间覆盖的每个月各计入录入金额（月租金） */
+const rentMonthlyText = computed(() => {
+  const range = previewRange.value;
+  if (!range || form.amount == null) return '—';
+  const months = countMonths(range[0], range[1]);
+  return `${Number(form.amount).toFixed(2)} 元（共 ${months} 个月）`;
+});
+
+function countMonths(start: string, end: string) {
+  const [sy, sm] = start.split('-').map(Number);
+  const [ey, em] = end.split('-').map(Number);
+  return Math.max((ey - sy) * 12 + (em - sm) + 1, 1);
+}
+
 function currentMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -338,7 +379,7 @@ function formatMoney(value?: number) {
 }
 
 async function loadSubjects() {
-  subjects.value = await ledgerApi.listSubjects();
+  subjects.value = await ledgerApi.listSubjectOptions();
 }
 
 async function loadEntries() {
@@ -369,6 +410,7 @@ function resetQuery() {
 
 function resetForm() {
   form.id = undefined;
+  form.sourceSerialNo = '';
   form.subjectId = null;
   form.deptId = null;
   form.amount = null;
@@ -384,13 +426,14 @@ function handleAdd() {
   dialogVisible.value = true;
 }
 
-function handleEdit(row: LedgerEntry) {
+function handleEdit(row: any) {
   isEdit.value = true;
   resetForm();
   const month = row.startDate?.slice(0, 7);
   const fullMonth = month && row.startDate === `${month}-01`;
   Object.assign(form, {
     id: row.id,
+    sourceSerialNo: row.sourceSerialNo || '',
     subjectId: row.subjectId,
     deptId: row.deptId,
     amount: row.amount,
@@ -424,6 +467,7 @@ async function handleSubmit() {
   try {
     const payload: Partial<LedgerEntry> = {
       id: form.id,
+      sourceSerialNo: form.sourceSerialNo || undefined,
       subjectId: form.subjectId!,
       deptId: form.deptId!,
       amount: form.amount!,
@@ -446,7 +490,7 @@ async function handleSubmit() {
   }
 }
 
-async function handleDelete(row: LedgerEntry) {
+async function handleDelete(row: any) {
   await ElMessageBox.confirm(
     `确定删除「${row.subjectPath || row.subjectName}」在 ${row.deptName || ''} 的这条录入？`,
     '提示',

@@ -12,9 +12,9 @@
           style="width: 150px"
           @change="loadReport"
         />
-        <el-button type="primary" plain icon="Search" @click="loadReport">生成报表</el-button>
+        <el-button type="primary" plain icon="Search" v-hasPermi="['ledger:dept:list']" @click="loadReport">生成报表</el-button>
         <div class="flex-1" />
-        <el-button icon="Download" :disabled="!report" @click="exportExcel">导出 Excel</el-button>
+        <el-button icon="Download" v-hasPermi="['ledger:dept:export']" :disabled="!report" @click="exportExcel">导出 Excel</el-button>
       </div>
 
       <div v-loading="loading" class="report-scroll">
@@ -26,10 +26,9 @@
           <table class="report-table">
             <thead>
               <tr>
-                <th class="subject-col">一级科目</th>
-                <th class="subject-col">二级科目</th>
-                <th class="subject-col">三级科目</th>
-                <th class="subject-col">四级科目</th>
+                <th v-for="level in maxSubjectLevel" :key="level" class="subject-col">
+                  {{ levelLabel(level) }}
+                </th>
                 <th v-for="col in report.columns" :key="col.deptId" class="dept-col">
                   {{ col.deptName }}
                 </th>
@@ -46,10 +45,10 @@
                 }"
               >
                 <template v-if="row.totalRow">
-                  <td :colspan="4" class="label-cell">{{ row.totalLabel }}</td>
+                  <td :colspan="maxSubjectLevel" class="label-cell">{{ row.totalLabel }}</td>
                 </template>
                 <template v-else>
-                  <template v-for="level in 4" :key="level">
+                  <template v-for="level in maxSubjectLevel" :key="level">
                     <td
                       v-if="row.spans[level - 1]"
                       :rowspan="row.spans[level - 1]"
@@ -58,12 +57,18 @@
                       {{ row.level === level ? row.subjectName : '' }}
                     </td>
                   </template>
+                  <td
+                    v-for="pad in emptySubjectCellCount(row)"
+                    :key="`pad-${pad}`"
+                    class="subject-cell empty-cell"
+                  ></td>
                 </template>
                 <td
                   v-for="ci in report.columns.length"
                   :key="ci"
                   class="money-cell"
-                  :class="{ negative: isNegative(row.values?.[ci - 1]) }"
+                  :class="{ negative: isNegative(row.values?.[ci - 1]), clickable: canDrill(row, ci - 1) }"
+                  @click="canDrill(row, ci - 1) && openDrilldown(row, ci - 1)"
                 >
                   {{ displayMoney(row.values?.[ci - 1]) }}
                 </td>
@@ -73,26 +78,74 @@
               </tr>
             </tbody>
           </table>
-          <div class="report-footer">
-            <span>说明：支出以负数展示；佣金收入取实收明细（有效明细+已审批），工资取薪资格应发合计；</span>
-            <span>手工录入按生效期间与归属月相交整笔计入；“未分配”为非末级部门上的数据。</span>
-          </div>
         </div>
         <el-empty v-else-if="!loading" description="请选择归属月生成报表" />
       </div>
     </el-card>
+
+    <!-- F-031 明细钻取：点击金额查看关联的收支登记信息 -->
+    <el-dialog v-model="drillVisible" title="收支登记明细" width="920px" destroy-on-close>
+      <div class="drill-subtitle">{{ drillTitle }}</div>
+      <el-table v-loading="drillLoading" :data="drillRows" border size="small" max-height="420">
+        <el-table-column prop="deptName" label="部门" width="150" show-overflow-tooltip />
+        <el-table-column label="来源" width="120" align="center">
+          <template #default="{ row }">{{ row.sourceLabel || '手工录入' }}</template>
+        </el-table-column>
+        <el-table-column label="方向" width="80" align="center">
+          <template #default="{ row }">{{ row.direction === 'INCOME' ? '收入' : '支出' }}</template>
+        </el-table-column>
+        <el-table-column label="计入金额" width="130" align="right">
+          <template #default="{ row }">{{ displayMoney(row.amount) }}</template>
+        </el-table-column>
+        <el-table-column label="生效期间" width="200" align="center">
+          <template #default="{ row }">{{ row.startDate || '—' }} ~ {{ row.endDate || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="sourceSerialNo" label="记账流水号" width="180" show-overflow-tooltip />
+        <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
+        <template #empty>
+          <el-empty description="该金额由系统自动取数生成，无手工登记明细" />
+        </template>
+      </el-table>
+      <template #footer>
+        <el-button @click="drillVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import * as XLSX from 'xlsx';
-import { ledgerApi, type LedgerReport } from '@/api/panjia/ledger';
+import {
+  ledgerApi,
+  type LedgerDrilldownRow,
+  type LedgerReport,
+  type LedgerReportRow
+} from '@/api/panjia/ledger';
 
 const loading = ref(false);
 const period = ref(currentMonth());
 const report = ref<LedgerReport | null>(null);
+
+const drillVisible = ref(false);
+const drillLoading = ref(false);
+const drillRows = ref<LedgerDrilldownRow[]>([]);
+const drillTitle = ref('');
+
+const levelLabels = ['一级科目', '二级科目', '三级科目', '四级科目'];
+
+/** 报表固定最多展示四级，按实际配置的科目层级决定列数 */
+const maxSubjectLevel = computed(() => {
+  const levels = (report.value?.rows || [])
+    .filter((row) => !row.totalRow)
+    .map((row) => Number(row.level) || 0);
+  return Math.min(4, Math.max(1, ...levels));
+});
+
+function levelLabel(level: number) {
+  return levelLabels[level - 1] || `${level}级科目`;
+}
 
 function currentMonth() {
   const now = new Date();
@@ -122,10 +175,39 @@ function isNegative(value?: number | null) {
   return typeof value === 'number' && value < 0;
 }
 
+/** 仅末级科目的非零金额可钻取（父级科目无汇总值） */
+function canDrill(row: LedgerReportRow, index: number) {
+  if (row.totalRow || !row.subjectId) return false;
+  const value = row.values?.[index];
+  return value !== null && value !== undefined && Math.abs(value) >= 0.005;
+}
+
+async function openDrilldown(row: LedgerReportRow, index: number) {
+  if (!report.value || !row.subjectId) return;
+  const column = report.value.columns[index];
+  drillTitle.value = `${row.subjectName || ''}｜${column?.deptName || ''}｜${report.value.period}`;
+  drillRows.value = [];
+  drillVisible.value = true;
+  drillLoading.value = true;
+  try {
+    drillRows.value = await ledgerApi.getDrilldown(report.value.period, row.subjectId, column?.deptId);
+  } catch (e: any) {
+    ElMessage.error(e?.message || '明细加载失败');
+  } finally {
+    drillLoading.value = false;
+  }
+}
+
+/** 当前行只渲染到自己的层级，后面补空单元格，避免金额列错位 */
+function emptySubjectCellCount(row: { level?: number }) {
+  return Math.max(0, maxSubjectLevel.value - (row.level || 0));
+}
+
 function exportExcel() {
   if (!report.value) return;
   const data = report.value;
-  const header = ['一级科目', '二级科目', '三级科目', '四级科目', ...data.columns.map((c) => c.deptName), '合计'];
+  const levelCount = maxSubjectLevel.value;
+  const header = [...levelLabels.slice(0, levelCount), ...data.columns.map((c) => c.deptName), '合计'];
   const title = `${data.rootDeptName} 部门收支分析表（${data.period}）`;
   const aoa: any[][] = [[title], header];
   const merges: any[] = [
@@ -135,15 +217,16 @@ function exportExcel() {
   data.rows.forEach((row, rowIndex) => {
     const excelRow = rowIndex + 2;
     if (row.totalRow) {
-      const line: any[] = [row.totalLabel || '', '', '', ''];
+      const line: any[] = Array(levelCount).fill('');
+      line[0] = row.totalLabel || '';
       for (let ci = 0; ci < data.columns.length; ci++) line.push(exportValue(row.values?.[ci]));
       line.push(exportValue(row.total));
       aoa.push(line);
-      merges.push({ s: { r: excelRow, c: 0 }, e: { r: excelRow, c: 3 } });
+      merges.push({ s: { r: excelRow, c: 0 }, e: { r: excelRow, c: levelCount - 1 } });
       return;
     }
-    const levels = ['', '', '', ''];
-    if (row.level >= 1 && row.level <= 4) {
+    const levels: string[] = Array(levelCount).fill('');
+    if (row.level >= 1 && row.level <= levelCount) {
       levels[row.level - 1] = row.subjectName || '';
     }
     const line: any[] = [...levels];
@@ -151,7 +234,7 @@ function exportExcel() {
     line.push(exportValue(row.total));
     aoa.push(line);
 
-    for (let lv = 0; lv < 4; lv++) {
+    for (let lv = 0; lv < levelCount; lv++) {
       const span = row.spans?.[lv] || 0;
       if (span > 1 && levels[lv]) {
         merges.push({ s: { r: excelRow, c: lv }, e: { r: excelRow + span - 1, c: lv } });
@@ -162,10 +245,7 @@ function exportExcel() {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!merges'] = merges;
   ws['!cols'] = [
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 14 },
+    ...Array.from({ length: levelCount }, () => ({ wch: 14 })),
     ...data.columns.map(() => ({ wch: 14 })),
     { wch: 14 }
   ];
@@ -259,10 +339,26 @@ onMounted(loadReport);
   background: #f2f6fb;
   font-weight: 600;
 }
+.empty-cell {
+  background: #fff;
+}
 .money-cell {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.money-cell.clickable {
+  cursor: pointer;
+  color: #2b6cb0;
+  text-decoration: underline dotted;
+}
+.money-cell.clickable:hover {
+  background: #eef3f9;
+}
+.drill-subtitle {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #606266;
 }
 .total-cell {
   font-weight: 600;
@@ -282,14 +378,5 @@ onMounted(loadReport);
 .profit-row td {
   background: #eef7ee;
   color: #1f7a33;
-}
-.report-footer {
-  margin-top: 8px;
-  color: #909399;
-  font-size: 12px;
-  line-height: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 </style>

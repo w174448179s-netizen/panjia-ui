@@ -452,7 +452,8 @@ export const performanceApi = {
       '/performance/received/manual-batch-submit', data),
 
   // 完整业绩查询（合同维度；传 employeeId 时金额仅汇总该员工个人份额）
-  searchByContract: (params: { period?: string; deptId?: string; bizType?: string; keyword?: string; employeeId?: string; settled?: boolean; refundFilter?: string; pageNum?: number; pageSize?: number }) =>
+  // dateType：SIGN=按新签月（默认口径），COMMISSION=按结佣月
+  searchByContract: (params: { period?: string; dateType?: 'SIGN' | 'COMMISSION'; deptId?: string; bizType?: string; keyword?: string; employeeId?: string; settled?: boolean; refundFilter?: string; pageNum?: number; pageSize?: number }) =>
     panjiaRequest.get<PageResult<PerformanceFactSearch>>('/perf/fact/search', params),
 
   // 完整业绩查询·业务类型下拉选项（数据范围与 searchByContract 一致）
@@ -464,13 +465,17 @@ export const performanceApi = {
     panjiaRequest.get<PerformanceEmployeeOption[]>('/perf/fact/search/employee-options', params),
 
   // 业绩查询·合同下明细（查看详情弹窗；bizNo=列表行展示的合同号/订单号，
-  // 一手房/房产金融/家装荐客传订单号，其余传合同号，空则订单号）
-  getSearchDetails: (params: { bizNo: string }) =>
+  // 一手房/房产金融/家装荐客传订单号，其余传合同号，空则订单号；明细覆盖合同全周期）
+  getSearchDetails: (params: { bizNo: string; period?: string }) =>
     panjiaRequest.get<PerformanceSearchDetailRow[]>('/perf/fact/search/details', params),
 
   // 业绩汇总报表（按月/季/年 + 员工聚合新签业绩；经纪人本人、店长本店、总监全员）
-  listSummary: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; pageNum?: number; pageSize?: number }) =>
+  listSummary: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; summaryDimension?: string; pageNum?: number; pageSize?: number }) =>
     panjiaRequest.get<PageResult<PerformanceSummaryRow>>('/perf/fact/summary', params),
+
+  // 业绩汇总合计（与 listSummary 同数据权限与筛选条件，跨全部行合计）
+  summaryTotals: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; summaryDimension?: string }) =>
+    panjiaRequest.get<{ totalAmount?: number; contractCount?: number; employeeCount?: number }>('/perf/fact/summary/totals', params),
 
   // 业绩排行（按员工聚合新签业绩金额降序，分页；rank 跨页连续）
   listRank: (params: { periodType: string; year: string; quarter?: number; month?: number; deptId?: string; bizType?: string; pageNum?: number; pageSize?: number }) =>

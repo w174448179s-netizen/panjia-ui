@@ -94,7 +94,7 @@
           <span :class="{ 'deduct-text': Number(it.amount) < 0 }">¥{{ fmt(it.amount) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="折算后" align="right" width="130">
+      <el-table-column label="计薪业绩" align="right" width="130">
         <template #default="{ row: it }">
           <span :class="{ 'deduct-text': Number(it.convertedAmount) < 0 }">¥{{ fmt(it.convertedAmount) }}</span>
         </template>
@@ -129,7 +129,7 @@
         <el-table-column label="新签业绩" align="right" width="130">
           <template #default="{ row: it }">¥{{ fmt(it.amount) }}</template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="130">
+        <el-table-column label="计薪业绩" align="right" width="130">
           <template #default="{ row: it }">¥{{ fmt(it.convertedAmount) }}</template>
         </el-table-column>
         <el-table-column label="类型" prop="bizType" width="100" show-overflow-tooltip />
@@ -148,7 +148,7 @@
       </el-table>
     </template>
     <div class="trace-footnote">
-      结佣业绩 = 已审批结佣业绩；新签业绩 = 应收业绩（门店团队成员）；折算后 = 业绩金额 × 折算因子（一手房 0.9024、其他 0.96；新签与结佣的计薪基数均按折算后金额，本列为实际参与算薪的基数）；签约/认购时间、房源地址、角色占比由业绩事实 enrich。
+      结佣业绩 = 已审批结佣业绩；新签业绩 = 应收业绩（门店团队成员）；计薪业绩 = 业绩金额 × 折算因子（一手房 0.9024、其他 0.96；新签与结佣的计薪基数均按计薪业绩金额，本列为实际参与算薪的基数）；签约/认购时间、房源地址、角色占比由业绩事实 enrich。
     </div>
   </el-dialog>
   </div>
@@ -158,7 +158,7 @@
 import { ref, computed, toRefs } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Tickets } from '@element-plus/icons-vue';
-import { mySalaryApi, orgCommissionTraceApi, type CommissionTraceItem, type PayrollDetail } from '@/api/panjia/payroll';
+import { mySalaryApi, orgCommissionTraceApi, type CommissionTraceItem, type ManualItem, type PayrollDetail } from '@/api/panjia/payroll';
 import { grossMinusDeduct } from './payroll-export';
 import { useDict } from '@/utils/dict';
 import { resolveBizNo } from '@/utils/panjiaBiz';
@@ -170,6 +170,12 @@ const props = defineProps<{
   /** true=本人工资查询（后端按登录态解析 employeeId）；false=组织工资明细（传 employeeId） */
   myMode?: boolean;
 }>();
+
+const {
+  rate_adjust_type,
+  panjia_payroll_income_type: incomeTypeOptions,
+  panjia_payroll_deduct_type: deductTypeOptions
+} = toRefs<any>(useDict('rate_adjust_type', 'panjia_payroll_income_type', 'panjia_payroll_deduct_type'));
 
 const fmt = (n: number | null | undefined) =>
   n == null ? '0.00' : Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -197,6 +203,15 @@ const mentorBonusStepText = (s: MentorBonusCalcStep) =>
 
 /* ───────────── 工资构成列定义（含溯源口径，带实际数值） ───────────── */
 interface ColDef { prop: string; label: string; source: string | ((row: PayrollDetail) => string) }
+
+/** 其他收入/支出逐笔说明：类型 + 金额 + 事由，字典外的历史类型原样展示。 */
+const manualItemSource = (items: ManualItem[] | undefined, options: any[], fallback: string) => {
+  if (!items?.length) return fallback;
+  return items.map((item) => {
+    const typeLabel = options?.find((d) => d.value === item.subType)?.label || item.subType || '其他';
+    return `${typeLabel}：¥${fmt(item.amount)}${item.reason ? `（${item.reason}）` : ''}`;
+  }).join('；');
+};
 
 const INCOME_COLS: ColDef[] = [
   { prop: 'commissionIncome', label: '业绩提成', source: (r) => {
@@ -237,14 +252,42 @@ const INCOME_COLS: ColDef[] = [
       : '';
   } },
   { prop: 'bonus', label: '奖金', source: '奖金审批单' },
-  { prop: 'otherIncome', label: '其他收入', source: '收入录入记录（补贴/补发等）' },
+  { prop: 'otherIncome', label: '其他收入', source: (r) => manualItemSource(r.otherIncomeItems, incomeTypeOptions.value, '收入录入记录（补贴/补发等）') },
 ];
 
+/* ───────────── 社保扣款计算过程（socialCalcProcess：{mode,level,base,ratio,fee,employer}） ───────────── */
+interface SocialCalcProcess { mode?: string; level?: string; base?: number; ratio?: number; fee?: number; employer?: number }
+
+const socialCalcProcess = (row: PayrollDetail): SocialCalcProcess | null => {
+  try {
+    const p = JSON.parse((row as any).socialCalcProcess || 'null');
+    return p && typeof p === 'object' ? (p as SocialCalcProcess) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** 社保说明：基数取门店社保政策、比例取职级配置；档案核定金额不臆造比例（仅展示个人负担占比） */
+const socialSource = (r: PayrollDetail): string => {
+  const p = socialCalcProcess(r);
+  if (!p) return `社保扣款 ¥${fmt(r.socialFee)}（历史批次未记录基数/比例）`;
+  const fee = Number(p.fee ?? r.socialFee ?? 0);
+  const base = p.base == null ? null : Number(p.base);
+  if (p.mode === 'RATIO' && base != null) {
+    return `基数 ¥${fmt(base)} × 职级个人比例 ${(Number(p.ratio ?? 0) * 100).toFixed(1)}% = ¥${fmt(fee)}`;
+  }
+  if (p.mode === 'CUSTOM' && base != null) {
+    const burden = base > 0 && fee <= base ? ` × 个人负担 ${((fee / base) * 100).toFixed(1)}%` : '';
+    return `员工档案核定 ¥${fmt(fee)}（门店社保基数 ¥${fmt(base)}${burden}）`;
+  }
+  if (p.mode === 'LEVEL_FIXED' && base != null) {
+    return `职级固定额 ¥${fmt(fee)}（门店社保基数 ¥${fmt(base)}）`;
+  }
+  return '员工档案未参保 / 兼职 / 他处已缴，本期无社保扣款';
+};
+
 const DEDUCT_COLS: ColDef[] = [
-  { prop: 'socialFee', label: '社保', source: (r) => {
-    const ratio = Number(r.socialFee) / 1637.15;
-    return `基数 1637.15 × 职级比例 ${(ratio * 100).toFixed(1)}% = ¥${fmt(r.socialFee)}`;
-  } },
+  { prop: 'socialFee', label: '社保', source: socialSource },
   { prop: 'housingFund', label: '公积金', source: (r) => `员工档案自缴：¥${fmt(r.housingFund)}` },
   { prop: 'attendanceFee', label: '考勤扣款', source: (r) => `考勤导入：¥${fmt(Math.abs(Number(r.attendanceFee)))}` },
   { prop: 'pointsFee', label: '积分扣款', source: (r) => `积分日报晚提交：¥${fmt(r.pointsFee)}` },
@@ -269,7 +312,7 @@ const DEDUCT_COLS: ColDef[] = [
   { prop: 'commercialInsurance', label: '商业保险', source: (r) => `人事数据：¥${fmt(r.commercialInsurance)}/月` },
   { prop: 'dormitoryFee', label: '宿舍费', source: (r) => `人事数据（住宿）：¥${fmt(r.dormitoryFee)}` },
   { prop: 'negativeCarryover', label: '负工资结转', source: (r) => `上月负工资余额：¥${fmt(Math.abs(Number(r.negativeCarryover)))}` },
-  { prop: 'otherDeduct', label: '其他支出', source: '支出录入记录（培训费/罚款等）' },
+  { prop: 'otherDeduct', label: '其他支出', source: (r) => manualItemSource(r.otherDeductItems, deductTypeOptions.value, '支出录入记录（培训费/罚款等）') },
 ];
 
 const resolveSource = (c: ColDef, row: PayrollDetail) => typeof c.source === 'function' ? c.source(row) : c.source;
@@ -371,7 +414,7 @@ const guaranteeSteps = (row: PayrollDetail): string[] => {
   }
 };
 
-const incomeItems = INCOME_COLS
+const incomeItems = computed(() => INCOME_COLS
   // 保底补足：未触发（0 值）但保底职级有计算过程时也展示，让员工看到"有没有触发"
   .filter((c) => !isZero((props.row as any)[c.prop])
     || (c.prop === 'guaranteeFill' && !!(props.row as any).guaranteeCalcProcess))
@@ -387,11 +430,11 @@ const incomeItems = INCOME_COLS
         : c.prop === 'mentorBonus'
           ? mentorBonusSteps(props.row).map(mentorBonusStepText)
           : [] as string[],
-  }));
+  })));
 
-const deductItems = DEDUCT_COLS
+const deductItems = computed(() => DEDUCT_COLS
   .filter((c) => !isZero((props.row as any)[c.prop]))
-  .map((c) => ({ label: c.label, value: Math.abs(Number((props.row as any)[c.prop])) || 0, source: resolveSource(c, props.row) }));
+  .map((c) => ({ label: c.label, value: Math.abs(Number((props.row as any)[c.prop])) || 0, source: resolveSource(c, props.row) })));
 
 /* ───────────── 提成点调整溯源（rateAdjustJson：{type,rate,reason,source,adjustId} 数组） ───────────── */
 interface RateAdjustTraceItem {
@@ -414,7 +457,6 @@ const rateAdjustItems = computed<RateAdjustTraceItem[]>(() => {
 });
 
 // 调整类型标签走字典 rate_adjust_type（配置驱动；NO_SOCIAL=未买社保扣点）
-const { rate_adjust_type } = toRefs<any>(useDict('rate_adjust_type'));
 const RATE_TYPE_FALLBACK: Record<string, string> = {
   NO_SOCIAL: '未买社保扣点',
   PHONE_CHECK: '电话考核扣点',
@@ -463,7 +505,7 @@ const openTraceDialog = async () => {
   }
 };
 
-/** 弹窗合计行：结佣业绩/折算后合计 */
+/** 弹窗合计行：结佣业绩/计薪业绩合计 */
 const traceSummary = ({ columns, data }: any) => {
   const sums: string[] = [];
   columns.forEach((_col: any, idx: number) => {

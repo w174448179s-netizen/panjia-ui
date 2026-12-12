@@ -266,6 +266,7 @@
 <script setup lang="ts">
 import { templateApi, peopleTemplateApi } from '@/api/panjia/import';
 import type { ImportTemplate, PeopleImportTemplate, ColumnDef, ColumnMapping, TemplateColumnDiff } from '@/api/panjia/types';
+import { checkPermi } from '@/utils/permission';
 import modal from '@/plugins/modal';
 
 const sourceTypeMap: Record<string, string> = {
@@ -291,9 +292,12 @@ const getList = async () => {
     if (domain.value === 'import') {
       const res = await templateApi.list(queryParams.sourceType || undefined);
       templateList.value = res.data ?? [];
-    } else {
+    } else if (checkPermi(['people:template:list'])) {
+      // 人员模板依赖 people:template:list；无该权限时不调用，避免 403 弹错（列表留空）
       const res = await peopleTemplateApi.list();
       templateList.value = res.data ?? [];
+    } else {
+      templateList.value = [];
     }
   } finally {
     loading.value = false;

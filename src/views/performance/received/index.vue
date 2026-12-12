@@ -82,7 +82,7 @@
             <span class="summary-sep">｜</span>
             <!-- 按员工筛选时后端返回该员工应收份额合计（员工口径），否则为单据级应收合计 -->
             {{ queryParams.employeeId ? '员工新签合计' : '新签合计' }}<span class="summary-month">（{{ summaryPeriodLabel }}）</span> <b class="amount-expected">{{ formatAmount(summaryExpectedAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summaryExpectedConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summaryExpectedConvertedAmount) }}）</span>
           </span>
         </div>
         <div class="summary-right">
@@ -203,9 +203,9 @@
               <!-- 合并行（未选期间、跨多期）不提供单期操作：审批/调整/作废均以审批单为粒度，需先在「期间」筛选到具体月份 -->
               <template v-if="!row.periods">
                 <el-button v-if="row.status === 'SUBMITTED' && checkPermi(['perf:received:approve'])" link type="success" :loading="approvalLoading" @click="onBizApprove(row.id)">审批</el-button>
-                <el-button v-if="!isAgent && row.status === 'APPROVED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openReceivedAdjust(row)">调整</el-button>
+                <el-button v-if="checkPermi(['perf:received:adjust:add']) && !isAgent && row.status === 'APPROVED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openReceivedAdjust(row)">调整</el-button>
                 <!-- 驳回后先调整再重提：明细直接修正，提交即重新进入审批（调整单粒度，需先筛选到具体期间） -->
-                <el-button v-if="!isAgent && row.status === 'REJECTED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openRejectedRevise(row as ReceivedApply)">调整</el-button>
+                <el-button v-if="checkPermi(['perf:received:adjust:add']) && !isAgent && row.status === 'REJECTED' && !isRefundRow(row as ReceivedApply)" link type="warning" @click="openRejectedRevise(row as ReceivedApply)">调整</el-button>
                 <!-- 待匹配新签（该订单当期无新签、无审批单）：唯一操作是补录新签 -->
                 <el-button v-if="row.pendingMatch && checkPermi(['perf:fact:supplement'])" link type="success" @click="openExpectSupplement(row as ReceivedApply)">补录</el-button>
                 <el-button v-if="row.status === 'REJECTED'" link type="warning" @click="resubmit(row)">重提</el-button>
@@ -302,7 +302,7 @@
           </template>
           <span v-else class="amount amount-red">¥{{ formatAmount(detailApp.receivedAmount) }}</span>
         </el-descriptions-item>
-        <!-- 新签业绩（应收合计）：有调整时展示「原值 → 调整后值」，折算后同形式 -->
+        <!-- 新签业绩（应收合计）：有调整时展示「原值 → 调整后值」，计薪业绩同形式 -->
         <el-descriptions-item label="应收合计" :span="2">
           <template v-if="detailAdjusted">
             <span class="amount-strike">¥{{ formatAmount(detailApp.originalExpectedAmount) }}</span>
@@ -314,7 +314,7 @@
             <span class="amount amount-expected">¥{{ formatAmount(detailApp.expectedAmount) }}</span>
           </template>
           <span class="converted-inline">
-            折算后
+            计薪业绩
             <span v-if="detailAdjusted" class="amount-strike">¥{{ formatAmount(detailApp.originalExpectedConvertedAmount) }}</span>
             <span v-if="detailAdjusted" class="amount-arrow">→</span>
             <span class="amount" :class="deltaClass(detailApp.expectedConvertedAmount, detailApp.originalExpectedConvertedAmount) || 'amount-ink'">¥{{ formatAmount(detailApp.expectedConvertedAmount) }}</span>
@@ -697,7 +697,7 @@ const summaryAmount = computed(() => {
   return s != null && s !== '' ? Number(s) : applyList.value.reduce((s, r) => s + num(r.receivedAmount), 0);
 });
 
-// 汇总条「新签合计」及折算后合计：后端全量汇总（同查询条件、跨页）；实收不做折算
+// 汇总条「新签合计」及计薪业绩合计：后端全量汇总（同查询条件、跨页）；实收不做折算
 const summaryExpectedAmount = computed(() => num(pageSummary.value?.totalExpectedAmount));
 const summaryExpectedConvertedAmount = computed(() => num(pageSummary.value?.totalExpectedConvertedAmount));
 /** 汇总条月份标注：实收合计＝所选期间（实收月）单据合计；新签合计＝同条件下的应收合计；未选期间标注「全期间」 */
@@ -730,6 +730,8 @@ const employeeName = (empId: number | string | undefined) => {
 };
 
 const loadEmployeeMap = async () => {
+  // 员工姓名翻译依赖 people:employee:list；无该权限时不调用，避免 403 弹错（姓名留空）
+  if (!checkPermi(['people:employee:list'])) return;
   try {
     const res: any = await employeeApi.list({ pageNum: 1, pageSize: 9999 });
     for (const e of res.data?.rows ?? []) {
@@ -772,10 +774,11 @@ const getList = async () => {
       .map((row) => row.contractNo)
       .filter((no): no is string => !!no)));
     refundedMap.value = {};
-    if (contractNos.length) {
+    // 无 perf:refund:list 权限（如店长）时不调用，避免 403 弹错；已退单标记不展示
+    if (contractNos.length && checkPermi(['perf:refund:list'])) {
       try {
         refundedMap.value = (await perfRefundApi.refundedPeriods(contractNos)).data ?? {};
-      } catch { /* 无 perf:refund:list 权限时不展示标记 */ }
+      } catch { /* 接口异常时不展示标记 */ }
     }
   } catch {
     applyList.value = [];
@@ -795,6 +798,8 @@ const handleQuery = () => {
 // ==================== 类型筛选（选项随期间/部门/员工范围变化） ====================
 const bizTypeOptions = ref<string[]>([]);
 const loadBizTypes = async () => {
+  // 类型下拉依赖 perf:fact:list；无该权限（如仅 perf:received）时不调用，避免 403 弹错
+  if (!checkPermi(['perf:fact:list'])) { bizTypeOptions.value = []; return; }
   try {
     const res = await performanceApi.listSearchBizTypes({
       period: queryParams.period,
@@ -1238,7 +1243,7 @@ onMounted(async () => {
   }
 }
 
-/* 折算后金额列：中性色（不加红绿涨跌语义），与各业绩页口径一致 */
+/* 计薪业绩金额列：中性色（不加红绿涨跌语义），与各业绩页口径一致 */
 .amount-ink {
   color: #303133;
   font-weight: 500;
@@ -1284,7 +1289,7 @@ onMounted(async () => {
   margin: 0 4px;
   color: #c0c4cc;
 }
-/* 详情「应收合计」右侧的折算后内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
+/* 详情「应收合计」右侧的计薪业绩内联段：灰字标签 + 值，与左侧应收合计同一格并排 */
 .converted-inline {
   margin-left: 10px;
   font-size: 13px;

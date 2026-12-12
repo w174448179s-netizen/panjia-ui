@@ -13,7 +13,7 @@
       <el-descriptions :column="3" border size="small" class="info-desc">
         <el-descriptions-item label="合同号/订单号">{{ info?.contractNo || '—' }}</el-descriptions-item>
         <el-descriptions-item label="业务类型">{{ info?.bizType || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="期间">{{ info?.period || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="期间">{{ formPeriod || '—' }}</el-descriptions-item>
         <el-descriptions-item label="房源地址" :span="2">{{ info?.propertyAddress || '—' }}</el-descriptions-item>
         <el-descriptions-item label="签约/认购时间">{{ formatDateTime(info?.businessDate) }}</el-descriptions-item>
       </el-descriptions>
@@ -100,7 +100,7 @@
           <span class="form-hint">录入差额自动算出调整后合计</span>
         </div>
         <div class="summary-cell">
-          <span class="summary-label">折算后</span>
+          <span class="summary-label">计薪业绩</span>
           <b class="summary-struck">{{ formatAmount(originalConvertedTotal) }}</b>
           <span class="summary-arrow">→</span>
           <b>{{ formatAmount(targetConvertedTotal) }}</b>
@@ -191,7 +191,7 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="折算后（自动）" width="120" align="right">
+        <el-table-column label="计薪业绩（自动）" width="120" align="right">
           <template #default="{ row }">
             {{ row.targetAmount != null && row.factor ? formatAmount(round2(row.targetAmount * row.factor)) : '—' }}
           </template>
@@ -281,6 +281,8 @@ interface AdjustInfo {
   period: string;
 }
 const info = ref<AdjustInfo | null>(null);
+/** 提交期间：在 open 时从 payload 快照，避免页面期间切换或多次打开导致「加载期间 ≠ 提交期间」 */
+const formPeriod = ref<string>('');
 
 interface EditRow {
   key: string;
@@ -292,7 +294,7 @@ interface EditRow {
   deptPath?: string;
   roleType?: string;
   amount: number;                 // 当前业绩（原值）
-  convertedOriginal: number;      // 当前折算后金额（原值）
+  convertedOriginal: number;      // 当前计薪业绩金额（原值）
   factor?: number;                // 折算系数（折算列自动计算用）
   targetAmount: number | null;    // 调整后业绩（可编辑）
   deltaInput?: number | null;     // 调整金额（可编辑，与 targetAmount 双向联动）
@@ -325,6 +327,7 @@ const targetConvertedTotal = computed(() => round2(
 // ==================== 打开弹窗：拉取明细初始化可编辑表格 ====================
 async function open(payload: AdjustInfo) {
   info.value = payload;
+  formPeriod.value = payload.period || '';
   adjustType.value = 'AMOUNT';
   reason.value = '';
   totalInput.value = null;
@@ -340,7 +343,7 @@ async function open(payload: AdjustInfo) {
     // 并行拉取：新签明细（编辑底表，限当期）+ 实收明细（跨期，period 可空；用于类型提示）
     const [res, realRes] = await Promise.all([
       performanceApi.listManageContractDetails({
-        period: payload.period,
+        period: formPeriod.value,
         factType: 'PERF_EXPECT',
         contractNos: payload.contractNo,
         orderNos: payload.orderNo,
@@ -359,7 +362,9 @@ async function open(payload: AdjustInfo) {
     }
     receivedTotal.value = rTotal;
     const allRows: PerformanceManageRow[] = (res.data ?? [])
-      .filter((r: PerformanceManageRow) => r.factStatus !== 'VOIDED');
+      .filter((r: PerformanceManageRow) => r.factStatus !== 'VOIDED')
+      // 双保险：只展示归属期间与本次提交期间一致的行，避免跨期间明细被误选导致后端校验失败
+      .filter((r: PerformanceManageRow) => !formPeriod.value || r.period === formPeriod.value);
     // 在途单逐人变化（保留 ADD_MEMBER 新人虚拟行 id=null，用于只读展示 0 → X）
     pendingRows.value = allRows
       .filter(r => r.adjustPending)
@@ -446,7 +451,7 @@ function handleRowDelta(row: EditRow, v: number | null) {
 
 /** 增加角色人：表格末尾加一行，金额留空由用户手工录入（不自动扣减既有行） */
 function addMemberRow() {
-  // 折算因子沿用同合同既有行（同业务类型折算口径一致），保证新人行也能实时展示折算后金额
+  // 折算因子沿用同合同既有行（同业务类型折算口径一致），保证新人行也能实时展示计薪业绩金额
   const factor = existingRows.value.find(r => r.factor != null)?.factor;
   editRows.value.push({
     key: `new-${++keySeq}`,
@@ -581,7 +586,7 @@ async function submit() {
   // 三类型统一提交：detailTargets + targetAmount（=调整后合计），有新人时附 newMembers
   const form: AdjustCreateForm = {
     adjustType: adjustType.value,
-    period: info.value.period,
+    period: formPeriod.value,
     factType: 'PERF_EXPECT',
     contractNo: info.value.contractNo,
     orderNo: info.value.orderNo,

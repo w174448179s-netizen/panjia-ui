@@ -44,6 +44,10 @@ export interface PayrollDetail {
   mentorBonus: number;
   bonus: number;
   otherIncome: number;
+  /** 当期已审批的其他收入逐笔记录（查询时组装，用于工资构成说明） */
+  otherIncomeItems?: ManualItem[];
+  /** 当期已审批的其他支出逐笔记录（查询时组装，用于工资构成说明） */
+  otherDeductItems?: ManualItem[];
   socialFee: number;
   housingFund: number;
   attendanceFee: number;
@@ -76,6 +80,8 @@ export interface PayrollDetail {
   perfSchemeCode?: string | null;
   /** 绩效方案计算过程 JSON（{schemeCode,schemeName,schemeType,grade?,tierMin?,tierMax?,perf?,deduct?,fee?}） */
   perfCalcProcess?: string | null;
+  /** 社保扣款计算过程 JSON（{mode:RATIO/CUSTOM/LEVEL_FIXED/EXEMPT,level,base,ratio,fee,employer}；历史批次为空） */
+  socialCalcProcess?: string | null;
   /** 提成点调整叠加值（负值=扣点，算薪时叠加到综合提点；0=无调整） */
   manualAdjust?: number | string | null;
   /** 所有扣点合计（等级扣点 + 未参保自动扣点 + 人工调整，前端「绩效提成扣点」列统一取此值） */
@@ -92,9 +98,9 @@ export interface PayrollDetail {
   guaranteeCalcProcess?: string | null;
   /** 店长/总监 sheet：门店当月新签计薪业绩合计（折算后） */
   deptNewSignTotal?: number;
-  /** 店长/总监 sheet：门店社保业绩扣款（门店社保扣减标准 × 计缴参保人数） */
+  /** 店长/总监 sheet：门店社保业绩扣款（门店社保基数 × 计缴参保人数） */
   deptEmployerSocialTotal?: number;
-  /** 门店社保扣减标准（每人每月固定额，DEPT 政策 socialStandard） */
+  /** 门店社保基数（每人每月，DEPT 政策 baseSocial） */
   deptSocialStandard?: number;
   /** 门店计缴参保人数（非兼职+参保+个人社保比例>30%） */
   deptInsuredCount?: number;
@@ -181,6 +187,8 @@ export interface PerfScheme {
 export interface StoreDept {
   deptId: number | string;
   deptName: string;
+  /** 是否业务组（门店的子部门）；门店/根部门为 false。月度配置仅按业务组维护 */
+  group?: boolean;
 }
 
 /** 门店月度算薪配置（新签与结佣差额等，按门店×月份维护） */
@@ -257,6 +265,9 @@ export const payrollApi = {
   savePolicy(data: PolicyRule) {
     return panjiaRequest.post('/payroll/rule/policy', data);
   },
+  updateDeptPolicy(data: PolicyRule) {
+    return panjiaRequest.put(`/payroll/rule/policy/${data.id}`, data);
+  },
   conversionList() {
     return panjiaRequest.get<ConversionRule[]>('/payroll/rule/conversion');
   },
@@ -305,10 +316,10 @@ export const payrollApi = {
     return panjiaRequest.post<string>('/payroll/manual-item/importData', form);
   },
   exportManual(period: string, fileName: string) {
-    return download('/payroll/manual-item/export', { period }, fileName);
+    return download('/api/panjia/payroll/manual-item/export', { period }, fileName);
   },
   downloadManualTemplate() {
-    return download('/payroll/manual-item/importTemplate', {}, '其他收支导入模板.xlsx');
+    return download('/api/panjia/payroll/manual-item/importTemplate', {}, '其他收支导入模板.xlsx');
   },
 };
 

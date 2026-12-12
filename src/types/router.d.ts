@@ -8,6 +8,7 @@ declare module 'vue-router' {
     activeMenu?: string;
     icon?: string;
     breadcrumb?: boolean;
+    menuId?: number;
   }
 
   interface _RouteRecordBase {

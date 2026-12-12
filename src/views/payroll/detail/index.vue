@@ -27,7 +27,7 @@
           </span>
         </div>
         <div class="header-right">
-          <el-button :disabled="!viewDetails.length" @click="exportExcel">
+          <el-button v-hasPermi="['payroll:detail:export']" :disabled="!viewDetails.length" @click="exportExcel">
             <el-icon><Download /></el-icon>&nbsp;导出当前视图
           </el-button>
         </div>
@@ -267,6 +267,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Lock, Download, InfoFilled, RefreshLeft } from '@element-plus/icons-vue';
 import { payrollApi, orgCommissionTraceApi, type PayrollBatch, type PayrollDetail } from '@/api/panjia/payroll';
+import { checkPermi } from '@/utils/permission';
 import { useDeptEmpFilter } from '@/hooks/useDeptEmpFilter';
 import EmployeeSelect from '@/components/EmployeeSelect/index.vue';
 import PanjiaDeptSelect from '@/components/PanjiaDeptSelect/index.vue';
@@ -399,7 +400,7 @@ const INCOME_COLS: ColDef[] = [
 ];
 
 const DEDUCT_COLS: ColDef[] = [
-  { prop: 'socialFee', label: '社保', width: 90, source: '1637.15 × 职级比例' },
+  { prop: 'socialFee', label: '社保', width: 90, source: '门店社保基数 × 职级个人比例，或员工档案核定金额' },
   { prop: 'housingFund', label: '公积金', width: 90, source: '员工档案自缴金额' },
   { prop: 'attendanceFee', label: '考勤扣款', width: 95, source: '考勤Excel导入：迟到×20 + 旷工/请假标准' },
   { prop: 'pointsFee', label: '积分扣款', width: 90, source: '积分日报晚提交处罚：5元/次' },
@@ -444,6 +445,8 @@ watch([filterDeptId, filterEmployeeId], () => resetPage());
 
 /* ───────────── 数据加载 ───────────── */
 const loadBatches = async () => {
+  // 批次下拉：算薪批次权限或工资明细权限任一即可（明细页免开算薪批次），否则不调用避免 403
+  if (!checkPermi(['payroll:batch:list']) && !checkPermi(['payroll:detail:list'])) { batches.value = []; return; }
   try {
     const res = await payrollApi.listBatches();
     batches.value = (res as any).data ?? [];
@@ -500,6 +503,10 @@ const summaryMethod = ({ columns }: any) => {
 
 /* ───────────── 导出（xlsx 七 sheet，与算薪批次弹窗导出同口径） ───────────── */
 const exportExcel = async () => {
+  if (!checkPermi(['payroll:detail:export'])) {
+    ElMessage.error('没有导出权限');
+    return;
+  }
   if (!viewDetails.value.length) return;
   const period = currentBatch.value?.period || '';
   // 并行拉业绩明细（新签+结佣），工资/人事/绩效从已有 details 取

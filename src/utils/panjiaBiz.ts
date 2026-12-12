@@ -10,7 +10,7 @@
 import type { DeptNode } from '@/api/panjia/types';
 
 /** 以订单号为业务键的业务类型；其余类型以合同号为准 */
-const ORDER_FIRST_BIZ_TYPES = new Set(['一手房', '房产金融', '家装荐客']);
+const ORDER_FIRST_BIZ_TYPES = new Set(['一手房', '房产金融', '家装荐客', '金融']);
 
 /**
  * 截取部门树中以指定部门为根的子树（部门数据权限前端裁剪用）。
@@ -37,6 +37,36 @@ export const findDeptSubtree = (tree: DeptNode[], deptId?: string | number | nul
   };
   const hit = dfs(tree);
   return hit ? [hit] : tree;
+};
+
+/**
+ * 按数据权限允许的部门集合裁剪部门树（支持多门店）。
+ *
+ * 保留集合内的节点；若某祖先节点不在集合内，但它的后代在集合内，
+ * 则把允许的后代提升为顶层节点（避免出现可选中越权祖先的入口）。
+ *
+ * @param tree    全量部门树
+ * @param allowed 允许访问的部门 ID 集合；为空时原样返回
+ */
+export const filterDeptTreeByAllowed = (
+  tree: DeptNode[],
+  allowed?: Array<string | number> | null
+): DeptNode[] => {
+  if (!allowed?.length) return tree;
+  const allowedSet = new Set(allowed.map(String));
+  const walk = (nodes: DeptNode[]): DeptNode[] => {
+    const result: DeptNode[] = [];
+    for (const node of nodes) {
+      const children = node.children?.length ? walk(node.children) : [];
+      if (allowedSet.has(String(node.deptId))) {
+        result.push({ ...node, children });
+      } else if (children.length) {
+        result.push(...children);
+      }
+    }
+    return result;
+  };
+  return walk(tree);
 };
 
 /**

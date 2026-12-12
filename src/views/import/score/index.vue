@@ -241,6 +241,7 @@
 <script setup name="ImportScore" lang="ts">
 import { importApi } from '@/api/panjia/import';
 import type { ImportBatch, ImportIssue } from '@/api/panjia/types';
+import { checkPermi } from '@/utils/permission';
 import type { UploadRequestOptions } from 'element-plus';
 import { Warning, Download, Refresh, Loading, Box, MoreFilled } from '@element-plus/icons-vue';
 import modal from '@/plugins/modal';
@@ -347,6 +348,8 @@ const batchList = ref<ImportBatch[]>([]);
 const getList = async () => {
   loading.value = true;
   try {
+    // 批次历史依赖 import:batch:list；无该权限时不调用，避免 403 弹错（列表留空）
+    if (!checkPermi(['import:batch:list'])) { batchList.value = []; return; }
     const res = await importApi.listBatches([SOURCE_TYPE], period.value || undefined);
     const list: ImportBatch[] = res.data ?? [];
     list.sort((a, b) => (a.createTime < b.createTime ? 1 : a.createTime > b.createTime ? -1 : 0));

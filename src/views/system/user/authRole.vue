@@ -71,6 +71,7 @@ import { UserForm } from '@/api/system/user/types';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
 import { parseTime } from '@/utils/ruoyi';
+import { checkPermi } from '@/utils/permission';
 
 const route = useRoute();
 
@@ -135,6 +136,8 @@ const getList = async () => {
   const userId = route.params && route.params.userId;
   if (userId) {
     loading.value = true;
+    // 角色回显依赖 system:user:query；无该权限时不调用，避免 403 弹错（角色列表留空）
+    if (!checkPermi(['system:user:query'])) { loading.value = false; return; }
     const res = await getAuthRole(userId as string);
     Object.assign(form.value, res.data.user);
     Object.assign(roles.value, res.data.roles);

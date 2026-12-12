@@ -56,22 +56,22 @@
             <b class="ab-value">{{ formatYuan(detail.targetAmount) }}</b>
           </span>
         </div>
-        <!-- 新签口径：折算后金额次行（实收无折算概念） -->
+        <!-- 新签口径：计薪业绩金额次行（实收无折算概念） -->
         <div v-if="!isReceivedAdjust" class="amount-bar amount-bar-sub">
           <span class="ab-item">
-            <span class="ab-label">折算后(调整前)</span>
+            <span class="ab-label">计薪业绩(调整前)</span>
             <b class="ab-value ab-value-sub">{{ formatYuan(detail.convertedOriginalAmount) }}</b>
           </span>
           <span class="ab-arrow">→</span>
           <span class="ab-item">
-            <span class="ab-label">调整金额(折算后)</span>
+            <span class="ab-label">调整金额(计薪业绩)</span>
             <b class="ab-value ab-value-sub" :class="deltaAmountClass(detail.convertedTargetAmount, detail.convertedOriginalAmount)">
               {{ deltaYuan(detail.convertedTargetAmount, detail.convertedOriginalAmount) }}
             </b>
           </span>
           <span class="ab-arrow">→</span>
           <span class="ab-item">
-            <span class="ab-label">折算后(调整后)</span>
+            <span class="ab-label">计薪业绩(调整后)</span>
             <b class="ab-value ab-value-sub">{{ formatYuan(detail.convertedTargetAmount) }}</b>
           </span>
         </div>
@@ -153,7 +153,7 @@
                 <span class="amount amount-expected">{{ formatNumber(scope.row.amount) }}</span>
               </template>
             </el-table-column>
-            <el-table-column v-if="!isReceivedAdjust" label="折算后" width="110" align="right">
+            <el-table-column v-if="!isReceivedAdjust" label="计薪业绩" width="110" align="right">
               <template #default="scope">
                 <span class="amount amount-ink">{{ formatNumber(scope.row.convertedAmount) }}</span>
               </template>
@@ -170,7 +170,7 @@
                 </span>
               </template>
             </el-table-column>
-            <el-table-column v-if="!isReceivedAdjust" label="折算后" width="110" align="right">
+            <el-table-column v-if="!isReceivedAdjust" label="计薪业绩" width="110" align="right">
               <template #default="scope">
                 <span class="amount amount-ink" :class="getAmountClass(scope.row.deltaAmount)">
                   {{ formatNumber(scope.row.convertedAfterAmount) }}

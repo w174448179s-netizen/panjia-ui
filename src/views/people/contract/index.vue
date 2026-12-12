@@ -34,7 +34,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="签约门店">
-          <PanjiaDeptSelect v-model="queryParams.deptId" :scope="false" width="220px" placeholder="全部门店/组别" />
+          <PanjiaDeptSelect v-model="queryParams.deptId" width="220px" placeholder="全部门店/组别" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>

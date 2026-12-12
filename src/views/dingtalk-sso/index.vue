@@ -5,9 +5,10 @@
       <h3>{{ failed ? '钉钉免登失败' : '正在通过钉钉免登…' }}</h3>
       <p class="sso-tip">{{ tip }}</p>
       <div v-if="failed" class="sso-actions">
-        <el-button type="primary" @click="start(true)">重 试</el-button>
-        <el-button v-if="appKey && !inDingTalk" @click="oauthFallback">钉钉授权登录</el-button>
-        <el-button @click="goLogin">账号密码登录</el-button>
+        <el-button type="primary" @click="fromGuardError ? retryGuardLogin() : start(true)">重 试</el-button>
+        <el-button v-if="appKey && !inDingTalk && !fromGuardError" @click="oauthFallback">钉钉授权登录</el-button>
+        <!-- 手机端/路由守卫判定失败时，不暴露后台账号密码登录入口 -->
+        <el-button v-if="!mobileDevice && !fromGuardError" @click="goLogin">账号密码登录</el-button>
       </div>
     </div>
   </div>
@@ -18,7 +19,7 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { dingTalkOAuthLogin, dingTalkSsoLogin, getDingTalkSsoConfig } from '@/api/dingtalkSso';
 import { setToken } from '@/utils/auth';
-import { isDingTalkContainer, loadDingTalkJsApi } from '@/utils/dingtalk';
+import { isDingTalkContainer, isMobileDevice, loadDingTalkJsApi } from '@/utils/dingtalk';
 
 /** PC 端 OAuth2 授权地址 */
 const OAUTH_URL = 'https://login.dingtalk.com/oauth2/auth';
@@ -34,16 +35,29 @@ const tip = ref('正在获取钉钉身份…');
 const appKey = ref('');
 /** 是否在钉钉容器内（移动端或 PC 客户端），用 JSAPI 免登，不跳转 */
 const inDingTalk = ref(false);
+/** 手机端：登录失败时不提供账号密码兜底，避免暴露后台登录入口 */
+const mobileDevice = isMobileDevice();
+/** 路由守卫已判定免登失败（如钉钉账号未绑定），只展示原因，不再自动重试或跳登录 */
+const fromGuardError = route.query.error === '1';
 
 const goLogin = () => router.replace('/login');
+
+/** 路由守卫免登失败时记录的原页面，重试时整页重载，重置钉钉 JSAPI 状态后重新免登 */
+const retryTarget = (() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
+  return redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/m/score';
+})();
+const retryGuardLogin = () => window.location.replace(retryTarget);
 
 const fail = (e: unknown) => {
   failed.value = true;
   tip.value = e instanceof Error ? e.message : String(e);
 };
 
-/** 落地页：优先取 OAuth2 回调带回的 state，其次 ?redirect，默认移动端首页 */
+/** 落地页：手机端固定进员工移动端；其余优先取 OAuth2 回调带回的 state，其次 ?redirect，默认移动端首页 */
 const redirectTarget = () => {
+  // 手机端只进员工移动端，不进入后台界面
+  if (isMobileDevice()) return '/m/score';
   const state = typeof route.query.state === 'string' ? route.query.state : '';
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
   const raw = state || redirect || '/m';
@@ -152,7 +166,20 @@ const start = async (retry = false) => {
   }
 };
 
-onMounted(start);
+onMounted(() => {
+  inDingTalk.value = isDingTalkContainer();
+  // 路由守卫已判定免登失败：只展示原因，不再自动重试，也不提供任何绕过入口
+  if (fromGuardError) {
+    failed.value = true;
+    const msg =
+      typeof route.query.msg === 'string' && route.query.msg
+        ? route.query.msg
+        : '当前钉钉账号未绑定系统账号，请联系管理员处理';
+    tip.value = /超时/.test(msg) ? `${msg}；多次失败请退出钉钉后重新进入` : msg;
+    return;
+  }
+  start();
+});
 </script>
 
 <style lang="scss" scoped>

@@ -34,6 +34,8 @@ export interface ImportRawRow {
 
 // ==================== 员工域 V5.2 ====================
 
+export type SocialStatus = 'COMPANY' | 'EXTERNAL' | 'NONE';
+
 /** 员工档案（含当前态算薪事实，后端 enrich 后返回） */
 export interface Employee {
   employeeId: string;
@@ -62,6 +64,7 @@ export interface Employee {
   leaveDate?: string;
   status: string;
   socialInsured: boolean;
+  socialStatus: SocialStatus;
   /** 社保金额（自定义；null=用全局默认算法） */
   socialFee?: number;
   housingInsured: boolean;
@@ -128,6 +131,7 @@ export interface EmployeeCreateForm {
   hireDate: string;
   status: string;
   socialInsured: boolean;
+  socialStatus: SocialStatus;
   housingInsured: boolean;
   commercialInsured: boolean;
   dormitory: boolean;
@@ -160,6 +164,20 @@ export interface DeptNode {
   deptName: string;
   parentId: string;
   children: DeptNode[];
+}
+
+/**
+ * 当前登录用户的数据权限范围（后端按角色 sys_role.data_scope 解析）。
+ * - unrestricted=true：全部数据权限，部门树显示全量；
+ * - selfOnly=true：仅本人数据权限（无部门范围）；
+ * - roots：数据权限根节点（自定义勾选的部门 / 本人部门）；
+ * - deptIds：允许访问的部门集合（已展开下级）。
+ */
+export interface PanjiaDataScope {
+  unrestricted: boolean;
+  selfOnly: boolean;
+  roots: Array<string | number>;
+  deptIds: Array<string | number>;
 }
 
 // ==================== 员工合同域 ====================

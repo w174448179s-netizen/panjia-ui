@@ -79,6 +79,12 @@ export const constantRoutes: RouteRecordRaw[] = [
         meta: { title: '工资查询' }
       },
       {
+        path: 'payroll/commission',
+        name: 'MobilePayrollCommission',
+        component: () => import('@/views/mobile/commission/index.vue'),
+        meta: { title: '结佣明细' }
+      },
+      {
         path: 'performance',
         name: 'MobilePerformance',
         component: () => import('@/views/mobile/performance/index.vue'),
@@ -91,16 +97,28 @@ export const constantRoutes: RouteRecordRaw[] = [
         meta: { title: '业绩查询' }
       },
       {
-        path: 'perf-rank',
-        name: 'MobilePerfRank',
-        component: () => import('@/views/mobile/perf-rank/index.vue'),
-        meta: { title: '业绩排行' }
+        path: 'perf-manage',
+        name: 'MobilePerfManage',
+        component: () => import('@/views/mobile/perf-manage/index.vue'),
+        meta: { title: '新签业绩' }
       },
       {
-        path: 'contract',
-        name: 'MobileContract',
-        component: () => import('@/views/mobile/contract/index.vue'),
-        meta: { title: '合同查询' }
+        path: 'todo',
+        name: 'MobileTodo',
+        component: () => import('@/views/mobile/todo/index.vue'),
+        meta: { title: '我的待办' }
+      },
+      {
+        path: 'reimburse-create',
+        name: 'MobileReimburseCreate',
+        component: () => import('@/views/mobile/reimburse-create/index.vue'),
+        meta: { title: '报销申请' }
+      },
+      {
+        path: 'referral-create',
+        name: 'MobileReferralCreate',
+        component: () => import('@/views/mobile/referral-create/index.vue'),
+        meta: { title: '老客户推荐申请' }
       },
       {
         path: 'more',

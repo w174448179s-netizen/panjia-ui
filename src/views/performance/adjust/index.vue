@@ -129,7 +129,7 @@
               <div v-if="isContractPerfAdjust(scope.row)" class="cell-sub">合同总额</div>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="130">
+          <el-table-column label="计薪业绩" align="right" width="130">
             <template #default="scope">
               <span class="amount-ink">{{ formatOrigin(scope.row.convertedOriginalAmount) }}</span>
             </template>
@@ -154,7 +154,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column label="折算后" align="right" width="130">
+          <el-table-column label="计薪业绩" align="right" width="130">
             <template #default="scope">
               <span class="amount-ink">{{ formatOrigin(scope.row.convertedTargetAmount) }}</span>
             </template>
@@ -318,6 +318,8 @@ const queryParams = reactive<AdjustQuery & { pageNum: number; pageSize: number }
 // ==================== 业务类型下拉（数据范围与列表一致；随期间/部门/员工变化刷新） ====================
 const bizTypeOptions = ref<string[]>([]);
 const loadBizTypes = async () => {
+  // 类型下拉依赖 perf:fact:list；无该权限（如仅 perf:adjust）时不调用，避免 403 弹错
+  if (!checkPermi(['perf:fact:list'])) { bizTypeOptions.value = []; return; }
   try {
     const res = await performanceApi.listSearchBizTypes({
       period: queryParams.period,

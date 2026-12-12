@@ -104,7 +104,7 @@
           >批量提交实收（{{ selectedRows.length }}）</el-button>
           <span class="summary-amount">
             金额合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
           </span>
         </div>
       </div>
@@ -157,7 +157,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="170">
+        <el-table-column label="计薪业绩" align="right" width="170">
           <template #default="scope">
             <template v-if="isAdjusted(scope.row)">
               <span class="amount-strike">{{ formatAmount(scope.row.originalConvertedAmount) }}</span>
@@ -195,9 +195,9 @@
           <template #default="scope">
             <div class="action-btns">
               <el-button size="small" link type="primary" @click="goDetail(scope.row as PerformanceManageContract)">详情</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="warning" @click="openAdjustDialog(scope.row as PerformanceManageContract)">调整</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="primary" @click="openOffsetDialog(scope.row as PerformanceManageContract)">冲正</el-button>
-              <el-button v-if="!isBroker && scope.row.factStatus !== 'VOIDED' && !refundedPeriod(scope.row as PerformanceManageContract)" size="small" link type="danger" @click="openRefundDialog(scope.row as PerformanceManageContract)">退单</el-button>
+              <el-button v-if="canAdjust && !isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="warning" @click="openAdjustDialog(scope.row as PerformanceManageContract)">调整</el-button>
+              <el-button v-if="canAdjust && !isBroker && scope.row.factStatus !== 'VOIDED'" size="small" link type="primary" @click="openOffsetDialog(scope.row as PerformanceManageContract)">冲正</el-button>
+              <el-button v-if="canRefundAdd && !isBroker && scope.row.factStatus !== 'VOIDED' && !refundedPeriod(scope.row as PerformanceManageContract)" size="small" link type="danger" @click="openRefundDialog(scope.row as PerformanceManageContract)">退单</el-button>
               <el-dropdown @command="(cmd: string) => handleRowCommand(cmd, scope.row as PerformanceManageContract)">
                 <el-button size="small" link type="primary">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
@@ -270,7 +270,7 @@
             <span class="summary-arrow">→</span>
             <b :class="deltaClass(detailSummary.totalAmount, detailSummary.totalOriginalAmount)">{{ formatAmount(detailSummary.totalAmount) }}</b>
             <span class="summary-sep">|</span>
-            折算后：
+            计薪业绩：
             <b class="summary-struck">{{ formatAmount(detailSummary.totalOriginalConvertedAmount) }}</b>
             <span class="summary-arrow">→</span>
             <b :class="deltaClass(detailSummary.totalConvertedAmount, detailSummary.totalOriginalConvertedAmount)">{{ formatAmount(detailSummary.totalConvertedAmount) }}</b>
@@ -279,7 +279,7 @@
             新签业绩合计：
             <b :class="{ 'amount-negative': detailSummary.totalAmount < 0 }">{{ formatAmount(detailSummary.totalAmount) }}</b>
             <span class="summary-sep">|</span>
-            折算后：
+            计薪业绩：
             <b :class="{ 'amount-negative': detailSummary.totalConvertedAmount < 0 }">{{ formatAmount(detailSummary.totalConvertedAmount) }}</b>
           </template>
         </span>
@@ -348,7 +348,7 @@
             <span v-else class="amount-original">{{ formatAmount(scope.row.amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="180">
+        <el-table-column label="计薪业绩" align="right" width="180">
           <template #default="scope">
             <template v-if="isAdjusted(scope.row)">
               <span class="amount-strike">{{ formatAmount(scope.row.originalConvertedAmount) }}</span>
@@ -401,6 +401,10 @@ const userStore = useUserStore();
 const isBroker = computed(() => userStore.roles.includes('agent'));
 const canVoid = computed(() => checkPermi(['perf:fact:void']));
 const canSubmitReceived = computed(() => checkPermi(['perf:received:submit']));
+const canRefund = computed(() => checkPermi(['perf:refund:list']));
+// 调整/冲正均走 createAdjust（perf:adjust:add）；退单走 perf:refund:add
+const canAdjust = computed(() => checkPermi(['perf:adjust:add']));
+const canRefundAdd = computed(() => checkPermi(['perf:refund:add']));
 // 表格多选（合同维度 checkbox，收集 factIds 用于批量提交实收）
 const selectedRows = ref<PerformanceManageContract[]>([]);
 const handleSelectionChange = (rows: PerformanceManageContract[]) => {
@@ -703,13 +707,21 @@ const getList = async () => {
     totalContracts.value = page?.total ?? 0;
     summary.value = page?.summary ?? emptySummary();
     bizTypeOptions.value = page?.bizTypes ?? [];
-    // 「已退单」标记：批量查这些合同最近一次已执行退单的落账月
+    // 「已退单」标记：批量查这些合同最近一次已执行退单的落账月。
+    // 无退单查看权限(perf:refund:list)的角色跳过该辅助调用，避免 403 冒泡导致整页进不去；
+    // 调用失败也仅退化为不展示标签，不影响主列表渲染。
     const contractNos = contractData.value
       .map((row) => row.contractNo)
       .filter((no): no is string => !!no);
-    refundedMap.value = contractNos.length
-      ? (await perfRefundApi.refundedPeriods(Array.from(new Set(contractNos)))).data ?? {}
-      : {};
+    if (contractNos.length && canRefund.value) {
+      try {
+        refundedMap.value = (await perfRefundApi.refundedPeriods(Array.from(new Set(contractNos)))).data ?? {};
+      } catch {
+        refundedMap.value = {};
+      }
+    } else {
+      refundedMap.value = {};
+    }
   } finally {
     loading.value = false;
   }

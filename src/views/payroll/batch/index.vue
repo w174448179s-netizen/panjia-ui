@@ -12,7 +12,7 @@
             clearable
             @change="loadBatches"
           />
-          <el-button type="primary" @click="showCreate = true">+ 创建批次</el-button>
+          <el-button type="primary" v-hasPermi="['payroll:batch:add']" @click="showCreate = true">+ 创建批次</el-button>
         </div>
       </div>
 
@@ -43,11 +43,11 @@
               <el-button link type="primary" @click="viewDetail(row as PayrollBatch)">明细</el-button>
               <!-- 审批通过/驳回/锁定已收敛到「我的待办」（payroll_batch 工作流节点办理），
                    业务页仅保留算薪/提交/发放动作，按状态平铺 -->
-              <el-button v-if="canCalc(row.status)" link type="primary" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'calculate')">算薪</el-button>
-              <el-button v-if="row.status === 'CALCULATED'" link type="success" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'submit')">提交审批</el-button>
+              <el-button v-if="canCalc(row.status)" v-hasPermi="['payroll:batch:calculate']" link type="primary" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'calculate')">算薪</el-button>
+              <el-button v-if="row.status === 'CALCULATED'" v-hasPermi="['payroll:batch:submit']" link type="success" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'submit')">提交审批</el-button>
               <!-- 发送工资条：算薪完成且未锁定可发（后端 canSend 校验）；发送后员工端「工资查询」可见；锁定/发放后不显示 -->
-              <el-button v-if="['CALCULATED', 'REVIEWING', 'APPROVED'].includes(row.status)" link type="success" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'send')">{{ row.sendTime ? '重发工资条' : '发送工资条' }}</el-button>
-              <el-button v-if="row.status === 'LOCKED'" link type="warning" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'pay')">标记发放</el-button>
+              <el-button v-if="['CALCULATED', 'REVIEWING', 'APPROVED'].includes(row.status)" v-hasPermi="['payroll:batch:release']" link type="success" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'send')">{{ row.sendTime ? '重发工资条' : '发送工资条' }}</el-button>
+              <el-button v-if="row.status === 'LOCKED'" v-hasPermi="['payroll:batch:release']" link type="warning" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="doAction(row as PayrollBatch, 'pay')">标记发放</el-button>
               <!-- 解封（反结账）：仅已锁定批次可解封；解封同时解锁该期间所有 LOCKED 批次
                    （LOCKED → CALCULATED），允许重算薪 + 重审批 + 再锁定。PAID 已发放为资金终态，禁止解封 -->
               <el-button v-if="row.status === 'LOCKED' && checkPermi(['perf:period:reopen'])" link type="danger" :loading="actingRowId === row.id" :disabled="!!actingRowId && actingRowId !== row.id" @click="reopenPeriod(row as PayrollBatch)">解封</el-button>
@@ -67,7 +67,7 @@
       @closed="closeDetail"
     >
       <div v-if="currentBatch" class="detail-toolbar">
-        <el-button :disabled="!details.length" :loading="exporting" @click="exportExcel">
+        <el-button v-hasPermi="['payroll:batch:export']" :disabled="!details.length" :loading="exporting" @click="exportExcel">
           <el-icon><Download /></el-icon>&nbsp;导出（七 sheet）
         </el-button>
         <!-- 个税回补（外部回补模式）：算薪后在提交审批前，粘贴扣缴端算税结果回补个税 -->
@@ -76,11 +76,11 @@
           content="从个税系统（扣缴端）导出 Excel 后复制粘贴，回补算税结果并重算实发"
           placement="top"
         >
-          <el-button type="warning" plain :disabled="!details.length" @click="openTaxImport">导入个税</el-button>
+          <el-button type="warning" plain v-hasPermi="['payroll:batch:taximport']" :disabled="!details.length" @click="openTaxImport">导入个税</el-button>
         </el-tooltip>
       </div>
       <el-tabs v-model="detailTab" class="detail-tabs" @tab-change="onTabChange">
-        <!-- ══════════ 工资表 sheet（29 列，含经纪人 + 店长） ══════════ -->
+        <!-- ══════════ 工资表 sheet（32 列，含经纪人 + 店长） ══════════ -->
         <el-tab-pane label="工资表" name="AGENT" lazy>
           <div class="tab-toolbar">
             <PanjiaDeptSelect v-model="ag.filter.deptId" width="200px" />
@@ -136,6 +136,9 @@
             <el-table-column label="绩效" prop="bonus" width="90" align="right">
               <template #default="{ row }">{{ num(row.bonus) }}</template>
             </el-table-column>
+            <el-table-column label="其他收入" prop="otherIncome" width="100" align="right">
+              <template #default="{ row }">{{ num(row.otherIncome) }}</template>
+            </el-table-column>
             <el-table-column label="考勤扣款" width="90" align="right">
               <template #default="{ row }">{{ neg(row.attendanceFee) }}</template>
             </el-table-column>
@@ -159,6 +162,9 @@
             </el-table-column>
             <el-table-column label="宿舍管理费" prop="dormitoryFee" width="100" align="right">
               <template #default="{ row }">{{ neg(row.dormitoryFee) }}</template>
+            </el-table-column>
+            <el-table-column label="其他支出" prop="otherDeduct" width="100" align="right">
+              <template #default="{ row }">{{ neg(row.otherDeduct) }}</template>
             </el-table-column>
             <el-table-column label="工资合计" width="110" align="right">
               <template #default="{ row }">{{ num((Number(row.gross) || 0) - (Number(row.deduct) || 0)) }}</template>
@@ -191,7 +197,7 @@
             <el-table-column label="新签团队业绩" prop="deptNewSignTotal" width="120" align="right">
               <template #default="{ row }">{{ num(row.deptNewSignTotal) }}</template>
             </el-table-column>
-            <el-table-column label="社保扣减标准" width="120" align="right">
+            <el-table-column label="社保基数" width="120" align="right">
               <template #default="{ row }">{{ num(row.deptSocialStandard) }}</template>
             </el-table-column>
             <el-table-column label="参保人数" prop="deptInsuredCount" width="80" align="center">
@@ -996,13 +1002,14 @@ const openFromWorkflow = async () => {
 /* ───────────── 合计行：computed 一次预算，summaryMethod 仅做 O(列数) 查找 ─────────────
  * el-table 主表 + fixed 列表会多次调用 summary-method，原实现每次对十几个金额列各做一次
  * 全量 reduce（约 14N 次/调用），滚动/重渲染都可能触发；改为 computed 遍历一次并缓存，
- * 数据引用不变就不重算。口径与原来完全一致：工资/店长/总监为全量，新签/结佣随筛选联动。
+ * 数据引用不变就不重算。口径：合计跟随当前门店/员工筛选后的查询结果（与新签/结佣一致），
+ * 不再按批次全量汇总；分页仅影响当前页展示，合计仍取筛选后的全部行。
  */
-const SALARY_MONEY_PROPS = ['commissionIncome', 'mentorBonus', 'bonus', 'pointsFee', 'gross', 'socialFee', 'housingFund', 'commercialInsurance', 'dormitoryFee', 'net', 'tax'];
-const SALARY_DEDUCT = new Set(['pointsFee', 'socialFee', 'housingFund', 'commercialInsurance', 'dormitoryFee', 'tax']);
+const SALARY_MONEY_PROPS = ['commissionIncome', 'mentorBonus', 'bonus', 'otherIncome', 'pointsFee', 'gross', 'socialFee', 'housingFund', 'commercialInsurance', 'dormitoryFee', 'otherDeduct', 'net', 'tax'];
+const SALARY_DEDUCT = new Set(['pointsFee', 'socialFee', 'housingFund', 'commercialInsurance', 'dormitoryFee', 'otherDeduct', 'tax']);
 const salaryTotals = computed<Record<string, number>>(() => {
   const t: Record<string, number> = {};
-  for (const r of salaryDetails.value) {
+  for (const r of ag.filtered) {
     for (const p of SALARY_MONEY_PROPS) t[p] = (t[p] || 0) + (Number((r as any)[p]) || 0);
     t.baseSalaryTotal = (t.baseSalaryTotal || 0) + baseSalaryOf(r);
     t.grossDeductTotal = (t.grossDeductTotal || 0) + grossMinusDeduct(r);
@@ -1012,7 +1019,7 @@ const salaryTotals = computed<Record<string, number>>(() => {
 
 const summaryMethod = ({ columns }: any) => {
   const sums: string[] = [];
-  // 合计固定全量口径（分页后 data 只是当前页），与批次导出对账一致
+  // 合计取筛选后的全部行（分页后 data 只是当前页，不参与合计），与列表查询结果一致
   const t = salaryTotals.value;
   columns.forEach((col: any, idx: number) => {
     if (idx === 0) {
@@ -1054,7 +1061,7 @@ const MANAGER_MONEY_PROPS = ['deptNewSignTotal', 'deptEmployerSocialTotal', 'dep
 const MANAGER_DEDUCT = new Set(['deptEmployerSocialTotal', 'deptDiffAmount', 'otherDeduct']);
 const managerTotals = computed<Record<string, number>>(() => {
   const t: Record<string, number> = {};
-  for (const r of managerDetails.value) {
+  for (const r of mf.filtered) {
     for (const p of MANAGER_MONEY_PROPS) t[p] = (t[p] || 0) + (Number((r as any)[p]) || 0);
   }
   return t;
@@ -1062,7 +1069,7 @@ const managerTotals = computed<Record<string, number>>(() => {
 
 const managerSummary = ({ columns }: any) => {
   const sums: string[] = [];
-  // 店长工资 = teamIncome + guaranteeFill（保底补足），不含结佣提成和个人新签递延；合计固定全量口径
+  // 店长工资 = teamIncome + guaranteeFill（保底补足），不含结佣提成和个人新签递延；合计随门店/员工筛选联动
   const t = managerTotals.value;
   columns.forEach((col: any, idx: number) => {
     if (idx === 0) {
@@ -1086,9 +1093,10 @@ const managerSummary = ({ columns }: any) => {
 const DIRECTOR_MONEY_PROPS = ['deptNewSignTotal', 'deptEmployerSocialTotal', 'deptDiffAmount', 'storeIncome', 'baseSalary', 'bonus', 'commissionPerformance', 'commissionIncome', 'mentorBonus', 'socialFee', 'housingFund', 'commercialInsurance', 'gross', 'tax', 'net'];
 const DIRECTOR_DEDUCT = new Set(['deptEmployerSocialTotal', 'deptDiffAmount', 'socialFee', 'housingFund', 'commercialInsurance', 'tax']);
 const directorTotals = computed<Record<string, number>>(() => {
-  // 只汇总顶层汇总行（directorDetails），避免树形子行 double-count；合计固定全量口径
+  // 只汇总筛选后的顶层汇总行，避免树形子行 double-count；合计随门店/员工筛选联动
   const t: Record<string, number> = {};
-  for (const r of directorDetails.value) {
+  for (const r of df.filtered) {
+    if ((r as DirectorTreeNode)._isSummary !== true) continue;
     for (const p of DIRECTOR_MONEY_PROPS) t[p] = (t[p] || 0) + (Number((r as any)[p]) || 0);
   }
   return t;

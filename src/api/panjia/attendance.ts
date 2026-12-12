@@ -47,9 +47,9 @@ export const attendanceApi = {
   myGetById(id: string | number) {
     return panjiaRequest.get<AttendanceRecord>(`/people/attendance/my/${id}`);
   },
-  /** 本人考勤每日明细（展开行加载） */
-  myDetails(attendMonth: string) {
-    return panjiaRequest.get<AttendanceDetail[]>('/people/attendance/my/details', { attendMonth });
+  /** 考勤每日明细（展开行加载；按数据权限，店长/总监可指定员工） */
+  myDetails(attendMonth: string, employeeId?: string) {
+    return panjiaRequest.get<AttendanceDetail[]>('/people/attendance/my/details', { attendMonth, employeeId });
   },
   /** 管理端考勤每日明细（考勤管理「考勤汇总→详情」，按员工查询；人事/总监） */
   detailsByEmployee(employeeId: string | number, attendMonth: string) {

@@ -24,9 +24,10 @@
         <el-form-item label="门店/组别" prop="deptId">
           <PanjiaDeptSelect
             v-model="queryParams.deptId"
-            :scope="false"
+            :placeholder="deptLocked ? '本部门' : '全部门店/组别'"
+            :clearable="!deptLocked"
             width="220px"
-            placeholder="请选择门店/组别"
+            @change="handleQuery"
           />
         </el-form-item>
         <el-form-item label="职位" prop="postName">
@@ -109,7 +110,7 @@
               导入员工
             </el-button>
             <el-button
-              v-hasPermi="['people:employee:list']"
+              v-hasPermi="['people:employee:export']"
               type="primary"
               plain
               icon="Download"
@@ -187,10 +188,10 @@
             <dict-tag :options="panjia_employee_level" :value="scope.row.levelCode" />
           </template>
         </el-table-column>
-        <el-table-column label="社保" align="center" prop="socialInsured" width="70">
+        <el-table-column label="社保状态" align="center" prop="socialStatus" width="100">
           <template #default="scope">
-            <el-tag :type="scope.row.socialInsured ? 'success' : 'info'" size="small">
-              {{ scope.row.socialInsured ? '✓' : '—' }}
+            <el-tag :type="socialStatusTagType(scope.row.socialStatus)" size="small">
+              {{ socialStatusLabel(scope.row.socialStatus) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -228,7 +229,7 @@
           </template>
         </el-table-column>
         <el-table-column label="入职日期" align="center" prop="hireDate" width="110" />
-        <el-table-column label="操作" align="center" width="160" fixed="right" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="210" fixed="right" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="详情/变更记录" placement="top">
               <el-button link type="primary" icon="View" @click="handleDetail(scope.row as Employee)"></el-button>
@@ -240,6 +241,15 @@
                 type="primary"
                 icon="Edit"
                 @click="handleUpdate(scope.row as Employee)"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="重置查询密码（工资/合同）" placement="top">
+              <el-button
+                v-hasPermi="['people:employee:edit']"
+                link
+                type="warning"
+                icon="Key"
+                @click="handleResetQueryPassword(scope.row as Employee)"
               ></el-button>
             </el-tooltip>
           </template>
@@ -414,8 +424,20 @@
             </el-form-item>
           </el-col>
           <el-col :span="8">
+            <el-form-item label="社保状态" prop="socialStatus">
+              <el-select v-model="form.socialStatus" style="width: 100%" @change="applySocialStatus">
+                <el-option
+                  v-for="option in SOCIAL_STATUS_OPTIONS"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
             <el-form-item label="缴社保" prop="socialInsured">
-              <el-switch v-model="form.socialInsured" />
+              <el-switch v-model="form.socialInsured" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -457,7 +479,7 @@
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12" v-if="form.socialInsured">
+          <el-col :span="12" v-if="form.socialStatus === 'COMPANY'">
             <el-form-item label="社保金额">
               <el-input-number v-model="form.socialFee" :min="0" :precision="2" :controls="false" style="width:100%" />
               <span class="form-tip" style="margin-left:8px">元/月，不填用全局默认</span>
@@ -562,11 +584,11 @@
             </span>
             <el-tag v-else type="info" size="small">默认（积分绩效）</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="社保">
-            <el-tag :type="detailData.socialInsured ? 'success' : 'info'" size="small">
-              {{ detailData.socialInsured ? '已缴' : '未缴' }}
+          <el-descriptions-item label="社保状态">
+            <el-tag :type="socialStatusTagType(detailData.socialStatus)" size="small">
+              {{ socialStatusLabel(detailData.socialStatus) }}
             </el-tag>
-            <span v-if="detailData.socialInsured && detailData.socialFee" class="detail-amount">
+            <span v-if="detailData.socialStatus === 'COMPANY' && detailData.socialFee" class="detail-amount">
               {{ detailData.socialFee }} 元/月
             </span>
           </el-descriptions-item>
@@ -867,8 +889,10 @@ import type {
   VirtualEmployeeCandidate
 } from '@/api/panjia/types';
 import PanjiaDeptSelect from '@/components/PanjiaDeptSelect/index.vue';
+import { useDeptScope } from '@/hooks/useDeptScope';
 import modal from '@/plugins/modal';
 import { useDict } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
 import { UploadFilled, Document } from '@element-plus/icons-vue';
 import type { UploadFile } from 'element-plus';
 
@@ -890,6 +914,9 @@ const CONTRACT_TYPE_LABELS: Record<string, string> = {
 const contractTypeLabel = (type: string) => CONTRACT_TYPE_LABELS[type] ?? type;
 
 // ==================== 列表 ====================
+// 门店/组别筛选：完全按角色数据权限（useDeptScope：全量/自定多门店/本部门/本部门及以下/仅本人）
+const { deptLocked, defaultDeptId } = useDeptScope();
+
 /** 默认展示状态：离职默认不显示，需主动勾选「离职」才可见 */
 const DEFAULT_STATUS = ['ACTIVE', 'PARTTIME', 'PENDING'];
 const loading = ref(false);
@@ -902,7 +929,7 @@ const queryParams = reactive({
   pageSize: 10,
   employeeCode: '',
   employeeName: '',
-  deptId: undefined as string | undefined,
+  deptId: defaultDeptId(),
   postName: '',
   status: [...DEFAULT_STATUS] as string[],
   gender: '',
@@ -936,7 +963,8 @@ const handleQuery = () => {
 
 const resetQuery = () => {
   queryFormRef.value?.resetFields();
-  queryParams.deptId = undefined;
+  // 受限角色（店长/总监）重置回本部门默认值，不能清空为"全部"
+  queryParams.deptId = defaultDeptId();
   queryParams.postName = '';
   queryParams.status = [...DEFAULT_STATUS];
   queryParams.gender = '';
@@ -954,12 +982,19 @@ const expiringRows = computed(() => expiringList.value.filter((i) => !i.expired)
 const expiredCount = computed(() => expiredRows.value.length);
 const expiringCount = computed(() => expiringRows.value.length);
 
+/** 合同到期提醒依赖 people:contract:list；无该权限的角色（如店长/财务）跳过调用，避免 403 弹错 */
+const canContractExpiring = computed(() => checkPermi(['people:contract:list']));
+
 const loadExpiring = async () => {
+  if (!canContractExpiring.value) {
+    expiringList.value = [];
+    return;
+  }
   try {
     const res = await contractApi.expiring();
     expiringList.value = res.data ?? [];
   } catch (e) {
-    // 无 people:contract:list 权限（如店长）时静默忽略，提醒条不展示
+    // 兜底：接口异常时静默忽略，提醒条不展示，不影响主列表
     expiringList.value = [];
   }
 };
@@ -977,6 +1012,21 @@ const loadOptions = async () => {
 };
 
 // ==================== 新增 / 修改 ====================
+const SOCIAL_STATUS_OPTIONS = [
+  { value: 'COMPANY', label: '本公司缴纳' },
+  { value: 'EXTERNAL', label: '他处已缴' },
+  { value: 'NONE', label: '未缴纳' }
+] as const;
+
+const socialStatusLabel = (status?: string) =>
+  SOCIAL_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? '未缴纳';
+
+const socialStatusTagType = (status?: string) => {
+  if (status === 'COMPANY') return 'success';
+  if (status === 'EXTERNAL') return 'warning';
+  return 'info';
+};
+
 const formRef = ref<ElFormInstance>();
 const submitLoading = ref(false);
 const formDialog = reactive({ visible: false, title: '', isEdit: false });
@@ -1000,6 +1050,7 @@ const initForm = (): EmployeeCreateForm & EmployeeUpdateForm => ({
   hireDate: '',
   status: 'ACTIVE',
   socialInsured: false,
+  socialStatus: 'NONE',
   housingInsured: false,
   commercialInsured: false,
   dormitory: false,
@@ -1016,6 +1067,14 @@ const initForm = (): EmployeeCreateForm & EmployeeUpdateForm => ({
 });
 
 const form = reactive<EmployeeCreateForm & EmployeeUpdateForm>({ ...initForm() });
+
+/** 社保状态是唯一编辑入口；开关由他处已缴/本公司缴纳派生为开，他处已缴金额固定为 0。 */
+const applySocialStatus = () => {
+  form.socialInsured = form.socialStatus !== 'NONE';
+  if (form.socialStatus === 'EXTERNAL') {
+    form.socialFee = 0;
+  }
+};
 
 const rules = {
   employeeCode: [{ required: true, message: '工号不能为空', trigger: 'blur' }],
@@ -1066,6 +1125,13 @@ const handleUpdate = async (row: Employee) => {
   form.hireDate = detail.hireDate ?? '';
   form.leaveDate = detail.leaveDate ?? undefined;
   form.status = detail.status;
+  form.socialStatus =
+    detail.socialStatus ??
+    (Number(detail.socialFee) > 0 && Number(detail.socialFee) < 0.1
+      ? 'EXTERNAL'
+      : detail.socialInsured
+        ? 'COMPANY'
+        : 'NONE');
   form.socialInsured = !!detail.socialInsured;
   form.housingInsured = !!detail.housingInsured;
   form.commercialInsured = !!detail.commercialInsured;
@@ -1079,12 +1145,27 @@ const handleUpdate = async (row: Employee) => {
   form.commercialFee = detail.commercialFee ?? undefined;
   form.housingFund = detail.housingFund ?? undefined;
   form.dormitoryFee = detail.dormitoryFee ?? undefined;
+  applySocialStatus();
   formDialog.isEdit = true;
   formDialog.title = '修改员工';
   formDialog.visible = true;
 };
 
+/** 重置工资/合同查询密码：清空后员工下次进入查询页需重新设置 */
+const handleResetQueryPassword = async (row: Employee) => {
+  try {
+    await modal.confirm(
+      `确认重置「${row.employeeName}」的工资/合同查询密码？重置后该员工首次进入查询页需重新设置密码。`
+    );
+  } catch {
+    return;
+  }
+  await employeeApi.resetQueryPassword(row.employeeId);
+  modal.msgSuccess('查询密码已重置');
+};
+
 const submitForm = () => {
+  applySocialStatus();
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) {
       return;
@@ -1131,6 +1212,7 @@ const FACT_TYPE_OPTIONS = [
   { code: 'STATUS', desc: '状态' },
   { code: 'DEPT', desc: '归属部门' },
   { code: 'SOCIAL', desc: '社保' },
+  { code: 'SOCIAL_STATUS', desc: '社保状态' },
   { code: 'SOCIAL_FEE', desc: '社保金额' },
   { code: 'HOUSING', desc: '公积金' },
   { code: 'HOUSING_FUND', desc: '公积金金额' },

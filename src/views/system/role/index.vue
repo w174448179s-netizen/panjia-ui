@@ -218,6 +218,11 @@
 
     <!-- 分配角色权限对话框 -->
     <el-dialog v-model="openDataScope" :title="dialog.title" width="760px" append-to-body>
+      <div class="permission-role-banner">
+        <span class="permission-role-label">当前角色</span>
+        <span class="permission-role-name">{{ form.roleName }}</span>
+        <el-tag v-if="form.roleKey" size="small" type="info" effect="plain">{{ form.roleKey }}</el-tag>
+      </div>
       <el-form ref="dataScopeRef" :model="form" label-width="90px" class="dialog-grid-form permission-dialog-form">
         <el-tabs v-model="permissionTab">
           <el-tab-pane label="菜单权限" name="menu">
@@ -1004,7 +1009,7 @@ const handleDataScope = async (row: Partial<RoleVO>) => {
   const menuRes = await getRoleMenuTreeselect(row.roleId);
   const res = await getRoleDeptTreeSelect(row.roleId);
   openDataScope.value = true;
-  setTitle('分配权限');
+  setTitle(`分配权限 · ${row.roleName ?? ''}`);
   await nextTick(() => {
     initPermissionState(menuRes.checkedKeys);
     syncFormMenuPermissionIds();
@@ -1062,6 +1067,27 @@ onMounted(() => {
   :deep(.el-input-number.w-full) {
     width: 100%;
   }
+}
+
+.permission-role-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.permission-role-label {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.permission-role-name {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
 }
 
 .permission-dialog-form {

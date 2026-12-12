@@ -124,6 +124,18 @@ const title = computed(() => (route.meta.title as string) || '综合查询');
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  /* 金额等数字输入不显示上下步进按钮 */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 }
 
 .m-filter {
@@ -225,6 +237,13 @@ const title = computed(() => (route.meta.title as string) || '综合查询');
 .m-empty {
   padding: 28px 0;
   font-size: 14px;
+  color: #909399;
+  text-align: center;
+}
+
+.m-more {
+  padding: 14px 0 4px;
+  font-size: 13px;
   color: #909399;
   text-align: center;
 }

@@ -83,12 +83,15 @@
         <div class="summary-right">
           <span class="summary-amount">
             结佣合计：<b>{{ formatAmount(summary.totalAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalConvertedAmount) }}）</span>
             <span class="summary-sep">｜</span>
-            实收合计：<b>{{ formatAmount(summary.totalReceivedAmount) }}</b>
+            实收：<b :class="{ 'received-net-negative': num(summary.totalReceivedNetAmount) < 0 }">{{ formatAmount(summary.totalReceivedNetAmount) }}</b>
+            <span v-if="num(summary.totalReceivedNetAmount) !== num(summary.totalReceivedAmount)" class="summary-sub">
+              （正向实收 {{ formatAmount(summary.totalReceivedAmount) }}，负向冲减 {{ formatAmount(summary.totalReceivedNegativeAmount) }}）
+            </span>
             <span class="summary-sep">｜</span>
             新签合计：<b>{{ formatAmount(summary.totalExpectedAmount) }}</b>
-            <span class="summary-sub">（折算后 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
+            <span class="summary-sub">（计薪业绩 {{ formatAmount(summary.totalExpectedConvertedAmount) }}）</span>
           </span>
           <el-button v-if="checkPermi(['commission:apply:batch'])" type="success" plain icon="DocumentChecked" @click="openBatchApprove">批量审批{{ selectedRows.length > 0 ? `(${selectedRows.length})` : '' }}</el-button>
         </div>
@@ -115,15 +118,40 @@
             </el-button>
           </template>
         </el-table-column>
-        <!-- 实收金额：实收调整（含结佣联动）生效时展示「原值 → 调整后值」 -->
+        <!-- 实收金额：实收调整（含结佣联动）生效时展示「原值 → 调整后值」；
+             有负向冲减时突出最终实收，并保留正向组成及冲减说明 -->
         <el-table-column label="实收金额" align="right" width="210">
           <template #default="{ row }">
-            <template v-if="row.receivedAmountAdjusted && row.originalReceivedAmount != null">
-              <span class="amount-strike">¥{{ formatAmount(row.originalReceivedAmount) }}</span>
-              <span class="amount-arrow">→</span>
-              <span class="amount amount-received">¥{{ formatAmount(row.receivedAmount) }}</span>
-            </template>
-            <span v-else class="amount amount-received">¥{{ formatAmount(row.receivedAmount) }}</span>
+            <el-tooltip
+              v-if="row.receivedNetAmount != null && num(row.receivedNetAmount) !== num(row.receivedAmount)"
+              placement="top"
+            >
+              <template #content>
+                <template v-if="row.receivedAmountAdjusted && row.originalReceivedAmount != null">
+                  调整前正向实收：¥{{ formatAmount(row.originalReceivedAmount) }}<br />
+                </template>
+                当前正向实收：¥{{ formatAmount(row.receivedAmount) }}<br />
+                负向冲减：¥{{ formatAmount(row.receivedNegativeAmount) }}<br />
+                最终实收 = 正向实收 + 负向冲减
+              </template>
+              <div>
+                <div :class="['received-final', num(row.receivedNetAmount) < 0 ? 'received-net-negative' : 'amount-received']">
+                  实收 ¥{{ formatAmount(row.receivedNetAmount) }}
+                </div>
+                <div class="received-breakdown">
+                  正向 ¥{{ formatAmount(row.receivedAmount) }}<br />
+                  冲减 ¥{{ formatAmount(row.receivedNegativeAmount) }}
+                </div>
+              </div>
+            </el-tooltip>
+            <div v-else class="received-row">
+              <template v-if="row.receivedAmountAdjusted && row.originalReceivedAmount != null">
+                <span class="amount-strike">¥{{ formatAmount(row.originalReceivedAmount) }}</span>
+                <span class="amount-arrow">→</span>
+                <span class="amount amount-received">¥{{ formatAmount(row.receivedAmount) }}</span>
+              </template>
+              <span v-else class="amount amount-received">¥{{ formatAmount(row.receivedAmount) }}</span>
+            </div>
           </template>
         </el-table-column>
         <!-- 结佣业绩：紧随「实收金额」之后；不可设 fixed，否则被冻结到「合同号」右侧，
@@ -143,7 +171,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="折算后" align="right" width="190">
+        <el-table-column label="计薪业绩" align="right" width="190">
           <template #default="{ row }">
             <span class="amount amount-ink">¥{{ formatAmount(row.convertedAmount) }}</span>
           </template>
@@ -162,7 +190,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="折算后" align="right" width="190">
+        <el-table-column label="计薪业绩" align="right" width="190">
           <template #default="{ row }">
             <template v-if="isAdjusted(row)">
               <span class="amount-strike">¥{{ formatAmount(row.originalExpectedConvertedAmount) }}</span>
@@ -404,7 +432,7 @@ const queryParams = reactive({
 });
 
 // 汇总统计：后端按过滤后全集返回（跨页全局，不随分页变化）
-const emptySummary = () => ({ contractCount: 0, employeeCount: 0, detailCount: 0, totalAmount: 0, totalConvertedAmount: 0, totalExpectedAmount: 0, totalExpectedConvertedAmount: 0, totalReceivedAmount: 0 });
+const emptySummary = () => ({ contractCount: 0, employeeCount: 0, detailCount: 0, totalAmount: 0, totalConvertedAmount: 0, totalExpectedAmount: 0, totalExpectedConvertedAmount: 0, totalReceivedAmount: 0, totalReceivedNegativeAmount: 0, totalReceivedNetAmount: 0 });
 const summary = ref(emptySummary());
 
 // 数字安全转换
@@ -436,6 +464,8 @@ const { deptLocked, defaultDeptId } = useDeptScope();
 // 类型下拉选项：随期间/部门数据范围实时变化（与列表同权限口径）
 const bizTypeOptions = ref<string[]>([]);
 const loadBizTypes = async () => {
+  // 类型下拉依赖 perf:fact:list；无该权限（如仅 commission:apply）时不调用，避免 403 弹错
+  if (!checkPermi(['perf:fact:list'])) { bizTypeOptions.value = []; return; }
   try {
     const res = await performanceApi.listSearchBizTypes({
       period: queryParams.period,
@@ -505,16 +535,19 @@ const getList = async () => {
       totalExpectedAmount: num(data?.summary?.totalExpectedAmount),
       totalExpectedConvertedAmount: num(data?.summary?.totalExpectedConvertedAmount),
       totalReceivedAmount: num(data?.summary?.totalReceivedAmount),
+      totalReceivedNegativeAmount: num(data?.summary?.totalReceivedNegativeAmount),
+      totalReceivedNetAmount: num(data?.summary?.totalReceivedNetAmount),
     };
     // 「已退单」标记：批量查这些合同最近一次已执行退单的落账月（无权限时静默忽略，不影响列表）
     const contractNos = Array.from(new Set(contractList.value
       .map((row) => row.contractNo)
       .filter((no): no is string => !!no)));
     refundedMap.value = {};
-    if (contractNos.length) {
+    // 无 perf:refund:list 权限（如店长）时不调用，避免 403 弹错；已退单标记不展示
+    if (contractNos.length && checkPermi(['perf:refund:list'])) {
       try {
         refundedMap.value = (await perfRefundApi.refundedPeriods(contractNos)).data ?? {};
-      } catch { /* 无 perf:refund:list 权限时不展示标记 */ }
+      } catch { /* 接口异常时不展示标记 */ }
     }
   } catch {
     contractList.value = [];
@@ -780,6 +813,10 @@ onMounted(async () => {
       color: #dcdfe6;
       margin: 0 6px;
     }
+
+    .received-net-negative {
+      color: #f56c6c;
+    }
   }
 }
 
@@ -822,6 +859,28 @@ onMounted(async () => {
   }
   .amount-received {
     color: #e6a23c;
+  }
+
+  /* 有负向冲减时只突出最终实收，正向与冲减金额作为组成说明 */
+  .received-row {
+    line-height: 1.4;
+  }
+  .received-final {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .received-breakdown {
+    margin-top: 2px;
+    padding-top: 2px;
+    border-top: 1px dashed #ebeef5;
+    color: #909399;
+    font-size: 12px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  .received-net-negative {
+    color: #f56c6c;
   }
 }
 

@@ -7,6 +7,12 @@ const JSAPI_URL = 'https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.25/dingtalk.
 /** 钉钉容器（移动端 / PC 客户端）UA 均包含 DingTalk */
 export const isDingTalkContainer = () => navigator.userAgent.toLowerCase().includes('dingtalk');
 
+/** 移动设备（手机/平板，含普通浏览器与钉钉容器） */
+export const isMobileDevice = () => /android|iphone|ipad|ipod|mobile|harmonyos/.test(navigator.userAgent.toLowerCase());
+
+/** 钉钉手机端（手机/平板客户端） */
+export const isDingTalkMobile = () => isDingTalkContainer() && isMobileDevice();
+
 /** 按需加载钉钉 JSAPI */
 export const loadDingTalkJsApi = () =>
   new Promise<void>((resolve, reject) => {
@@ -21,20 +27,37 @@ export const loadDingTalkJsApi = () =>
     document.head.appendChild(script);
   });
 
-/** 申请钉钉免登授权码（容器内原地调用，不产生页面跳转） */
-const requestAuthCode = async (corpId: string): Promise<string> => {
-  await loadDingTalkJsApi();
-  const dd = (window as any).dd;
-  if (!dd?.runtime?.permission?.requestAuthCode) {
-    throw new Error('钉钉容器内 JSAPI 不可用，请确认「应用首页地址」已配置且可信域名正确');
-  }
-  return new Promise<string>((resolve, reject) => {
+/** 申请一次钉钉免登授权码 */
+const requestAuthCodeOnce = (corpId: string): Promise<string> =>
+  new Promise<string>((resolve, reject) => {
+    const dd = (window as any).dd;
     dd.runtime.permission.requestAuthCode({
       corpId,
       onSuccess: (info: { code: string }) => resolve(info.code),
       onFail: (err: any) => reject(new Error(err?.errorMessage || '获取钉钉免登授权码失败'))
     });
   });
+
+/** 申请钉钉免登授权码（容器内原地调用，不产生页面跳转）；超时/抖动自动重试，避免把 SDK 原始错误直接抛给用户 */
+const requestAuthCode = async (corpId: string): Promise<string> => {
+  await loadDingTalkJsApi();
+  const dd = (window as any).dd;
+  if (!dd?.runtime?.permission?.requestAuthCode) {
+    throw new Error('钉钉容器内 JSAPI 不可用，请确认「应用首页地址」已配置且可信域名正确');
+  }
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await requestAuthCodeOnce(corpId);
+    } catch (e) {
+      lastError = e;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 300 : 1000));
+      }
+    }
+  }
+  const message = lastError instanceof Error ? lastError.message : '';
+  throw new Error(/超时|timeout/i.test(message) ? '钉钉授权超时，请点击重试' : message || '获取钉钉免登授权码失败');
 };
 
 /** 用免登授权码换取系统 token 并写入本地（H5 JSAPI 与小程序 authCode 通用） */

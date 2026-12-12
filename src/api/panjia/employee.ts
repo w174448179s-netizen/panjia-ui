@@ -7,6 +7,7 @@ import type {
   EmployeeQuery,
   EmployeeUpdateForm,
   PageResult,
+  PanjiaDataScope,
   PeopleImportBatch,
   PeopleImportIssue,
   PostOption,
@@ -46,6 +47,10 @@ export const employeeApi = {
   adjustFactDate(employeeId: string | number, factTypes: string[], newDate: string) {
     return panjiaRequest.post<number>(`/people/employee/${employeeId}/adjust-fact-date`, { factTypes, newDate });
   },
+  /** 重置工资/合同查询密码（清空后员工首次进入查询页需重新设置） */
+  resetQueryPassword(employeeId: string | number) {
+    return panjiaRequest.post<void>(`/people/employee/${employeeId}/reset-query-password`);
+  },
   /** 岗位选项（职位多选下拉） */
   postOptions() {
     return panjiaRequest.get<PostOption[]>('/people/employee/postOptions');
@@ -57,6 +62,10 @@ export const employeeApi = {
   /** 部门树选项（门店 → 组别，不含客户根节点） */
   deptTree() {
     return panjiaRequest.get<DeptNode[]>('/people/employee/deptTree');
+  },
+  /** 当前登录用户的数据权限范围（按角色 data_scope 解析） */
+  dataScope() {
+    return panjiaRequest.get<PanjiaDataScope>('/people/employee/dataScope');
   },
   /** 员工-系统账户对齐（自动修复 dept/岗位角色/离职禁用差异） */
   reconcile() {

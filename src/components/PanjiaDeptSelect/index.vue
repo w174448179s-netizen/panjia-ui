@@ -46,6 +46,8 @@ const props = withDefaults(
     scope?: boolean;
     /** true=仅末级部门可选（父级节点置灰） */
     leafOnly?: boolean;
+    /** leafOnly 时是否仍允许选择根部门（如总部「天街地产」），默认 false */
+    allowRoot?: boolean;
   }>(),
   {
     modelValue: null,
@@ -58,6 +60,7 @@ const props = withDefaults(
     width: '100%',
     scope: true,
     leafOnly: false,
+    allowRoot: false,
   },
 );
 
@@ -68,17 +71,19 @@ const emit = defineEmits<{
 
 const { deptTreeRaw, deptTreeData, loadDeptTree } = useDeptScope();
 
-const markLeafOnly = (nodes: any[]): any[] =>
+const markLeafOnly = (nodes: any[], topLevel = false): any[] =>
   nodes.map((node) => {
     const children = Array.isArray(node.children) && node.children.length > 0
       ? markLeafOnly(node.children)
       : undefined;
-    return { ...node, children, disabled: Boolean(children && children.length) };
+    const isParent = Boolean(children && children.length);
+    // 根部门（天街地产总部）可由调用方显式放开，其余父级节点仍置灰
+    return { ...node, children, disabled: isParent && !(topLevel && props.allowRoot) };
   });
 
 const treeData = computed(() => {
   const base = props.scope ? deptTreeData.value : deptTreeRaw.value;
-  return props.leafOnly ? markLeafOnly(base as any[]) : base;
+  return props.leafOnly ? markLeafOnly(base as any[], true) : base;
 });
 
 onMounted(() => {

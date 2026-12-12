@@ -9,6 +9,9 @@
       <button type="button" :disabled="submitting" @click="submitPassword">
         {{ submitting ? '处理中…' : stage === 'needSet' ? '设置并查询' : '验证并查询' }}
       </button>
+      <p v-if="stage === 'needVerify'" style="margin: 12px 0 0; font-size: 12px; color: #909399">
+        忘记密码？请联系管理员在「员工管理」中重置查询密码
+      </p>
     </div>
 
     <template v-else>
@@ -120,17 +123,35 @@
             </div>
           </div>
         </div>
+
+        <!-- 结佣明细：与 PC 端结佣追溯一致，仅本人数据 -->
+        <div class="m-detail-head" @click="goCommission">
+          <span>结佣明细</span>
+          <span class="m-detail-toggle">查看 ›</span>
+        </div>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts" name="MobilePayroll">
-import { computed, onMounted, ref } from 'vue';
-import { mySalaryApi, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
-import { formatMoney } from '../utils';
+import { computed, onMounted, ref, toRefs } from 'vue';
+import { useRouter } from 'vue-router';
+import { mySalaryApi, type ManualItem, type MyPayrollDetailVO, type PayrollBatch } from '@/api/panjia/payroll';
+import { useDict } from '@/utils/dict';
+import { markSalaryVerified, formatMoney } from '../utils';
 
+const router = useRouter();
 const detailOpen = ref(true);
+
+/** 跳转结佣明细（带当前批次期间；页面内可再切换期间） */
+const goCommission = () => {
+  router.push({ path: '/m/payroll/commission', query: { period: batch.value?.period || '' } });
+};
+const {
+  panjia_payroll_income_type: incomeTypeOptions,
+  panjia_payroll_deduct_type: deductTypeOptions
+} = toRefs<any>(useDict('panjia_payroll_income_type', 'panjia_payroll_deduct_type'));
 
 const stage = ref<'checking' | 'needSet' | 'needVerify' | 'ready'>('checking');
 const password = ref('');
@@ -149,6 +170,15 @@ const percent = (value?: number | null) => (value === null || value === undefine
 /** 金额格式化（计算过程展示用） */
 const fmt2 = (value: unknown) =>
   Number(value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 其他收入/支出逐笔说明：类型 + 金额 + 事由，字典外的历史类型原样展示。 */
+const manualItemSource = (items: ManualItem[] | undefined, options: any[], fallback: string) => {
+  if (!items?.length) return fallback;
+  return items.map((item) => {
+    const typeLabel = options?.find((d) => d.value === item.subType)?.label || item.subType || '其他';
+    return `${typeLabel}：¥${fmt2(item.amount)}${item.reason ? `（${item.reason}）` : ''}`;
+  }).join('；');
+};
 
 /** 解析引擎落地的计算过程 JSON */
 const parseJson = (raw: unknown) => {
@@ -283,18 +313,42 @@ const incomeItems = computed<DetailLine[]>(() => {
       steps: mentorBonusSteps(d).map(mentorBonusStepText)
     },
     { label: '奖金', value: Number(d.bonus ?? 0), source: '奖金审批单' },
-    { label: '其他收入', value: Number(d.otherIncome ?? 0), source: '收入录入记录（补贴/补发等）' }
+    { label: '其他收入', value: Number(d.otherIncome ?? 0), source: manualItemSource(d.otherIncomeItems, incomeTypeOptions.value, '收入录入记录（补贴/补发等）') }
   ];
   // 保底补足未触发（0）但有计算过程时仍展示，让员工看到是否触发
   return rows.filter((item) => item.value !== 0 || (item.label === '保底补足' && !!d.guaranteeCalcProcess));
 });
+
+/** 社保扣款说明：优先取后端 socialCalcProcess（真实门店基数/职级比例/档案核定），历史批次只展示金额 */
+const socialSource = (d: any) => {
+  let p: any = null;
+  try {
+    p = JSON.parse(d?.socialCalcProcess || 'null');
+  } catch {
+    p = null;
+  }
+  const fee = Number(p?.fee ?? d?.socialFee ?? 0);
+  if (!p) return `社保扣款 ¥${fmt2(fee)}（历史批次未记录基数/比例）`;
+  const base = p.base == null ? null : Number(p.base);
+  if (p.mode === 'RATIO' && base != null) {
+    return `基数 ¥${fmt2(base)} × 职级个人比例 ${(Number(p.ratio ?? 0) * 100).toFixed(1)}% = ¥${fmt2(fee)}`;
+  }
+  if (p.mode === 'CUSTOM' && base != null) {
+    const burden = base > 0 && fee <= base ? ` × 个人负担 ${((fee / base) * 100).toFixed(1)}%` : '';
+    return `员工档案核定 ¥${fmt2(fee)}（门店社保基数 ¥${fmt2(base)}${burden}）`;
+  }
+  if (p.mode === 'LEVEL_FIXED' && base != null) {
+    return `职级固定额 ¥${fmt2(fee)}（门店社保基数 ¥${fmt2(base)}）`;
+  }
+  return '员工档案未参保 / 兼职 / 他处已缴，本期无社保扣款';
+};
 
 /** 扣款项（与 PC 工资构成口径一致，只列有值的项，并带计算过程） */
 const deductItems = computed<DetailLine[]>(() => {
   const d: any = detail.value;
   if (!d) return [];
   const rows: DetailLine[] = [
-    { label: '社保', value: d.socialFee, source: `基数 1637.15 × 职级比例 ${((Number(d.socialFee) / 1637.15) * 100).toFixed(1)}% = ¥${fmt2(d.socialFee)}` },
+    { label: '社保', value: d.socialFee, source: socialSource(d) },
     { label: '公积金', value: d.housingFund, source: `员工档案自缴：¥${fmt2(d.housingFund)}` },
     { label: '考勤扣款', value: d.attendanceFee, source: `考勤导入：¥${fmt2(Math.abs(Number(d.attendanceFee ?? 0)))}` },
     { label: '积分扣款', value: d.pointsFee, source: `积分日报晚提交：¥${fmt2(d.pointsFee)}` },
@@ -302,7 +356,7 @@ const deductItems = computed<DetailLine[]>(() => {
     { label: '商业保险', value: d.commercialInsurance, source: `人事数据：¥${fmt2(d.commercialInsurance)}/月` },
     { label: '宿舍费', value: d.dormitoryFee, source: `人事数据（住宿）：¥${fmt2(d.dormitoryFee)}` },
     { label: '负工资结转', value: d.negativeCarryover, source: `上月负工资余额：¥${fmt2(Math.abs(Number(d.negativeCarryover ?? 0)))}` },
-    { label: '其他支出', value: d.otherDeduct, source: '支出录入记录（培训费/罚款等）' },
+    { label: '其他支出', value: d.otherDeduct, source: manualItemSource(d.otherDeductItems, deductTypeOptions.value, '支出录入记录（培训费/罚款等）') },
     { label: '个税', value: d.tax, source: '系统按累计预扣法计算' }
   ];
   return rows
@@ -333,6 +387,7 @@ const submitPassword = async () => {
     }
     await mySalaryApi.verifyPassword(password.value);
     stage.value = 'ready';
+    markSalaryVerified();
     await loadBatches();
   } catch (e: any) {
     errorText.value = e?.message || '密码验证失败';
