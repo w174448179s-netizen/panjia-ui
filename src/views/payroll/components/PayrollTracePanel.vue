@@ -255,11 +255,39 @@ const INCOME_COLS: ColDef[] = [
   { prop: 'otherIncome', label: '其他收入', source: (r) => manualItemSource(r.otherIncomeItems, incomeTypeOptions.value, '收入录入记录（补贴/补发等）') },
 ];
 
+/* ───────────── 社保扣款计算过程（socialCalcProcess：{mode,level,base,ratio,fee,employer}） ───────────── */
+interface SocialCalcProcess { mode?: string; level?: string; base?: number; ratio?: number; fee?: number; employer?: number }
+
+const socialCalcProcess = (row: PayrollDetail): SocialCalcProcess | null => {
+  try {
+    const p = JSON.parse((row as any).socialCalcProcess || 'null');
+    return p && typeof p === 'object' ? (p as SocialCalcProcess) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** 社保说明：基数取门店社保政策、比例取职级配置；档案核定金额不臆造比例（仅展示个人负担占比） */
+const socialSource = (r: PayrollDetail): string => {
+  const p = socialCalcProcess(r);
+  if (!p) return `社保扣款 ¥${fmt(r.socialFee)}（历史批次未记录基数/比例）`;
+  const fee = Number(p.fee ?? r.socialFee ?? 0);
+  const base = p.base == null ? null : Number(p.base);
+  if (p.mode === 'RATIO' && base != null) {
+    return `基数 ¥${fmt(base)} × 职级个人比例 ${(Number(p.ratio ?? 0) * 100).toFixed(1)}% = ¥${fmt(fee)}`;
+  }
+  if (p.mode === 'CUSTOM' && base != null) {
+    const burden = base > 0 && fee <= base ? ` × 个人负担 ${((fee / base) * 100).toFixed(1)}%` : '';
+    return `员工档案核定 ¥${fmt(fee)}（门店社保基数 ¥${fmt(base)}${burden}）`;
+  }
+  if (p.mode === 'LEVEL_FIXED' && base != null) {
+    return `职级固定额 ¥${fmt(fee)}（门店社保基数 ¥${fmt(base)}）`;
+  }
+  return '员工档案未参保 / 兼职 / 他处已缴，本期无社保扣款';
+};
+
 const DEDUCT_COLS: ColDef[] = [
-  { prop: 'socialFee', label: '社保', source: (r) => {
-    const ratio = Number(r.socialFee) / 1637.15;
-    return `基数 1637.15 × 职级比例 ${(ratio * 100).toFixed(1)}% = ¥${fmt(r.socialFee)}`;
-  } },
+  { prop: 'socialFee', label: '社保', source: socialSource },
   { prop: 'housingFund', label: '公积金', source: (r) => `员工档案自缴：¥${fmt(r.housingFund)}` },
   { prop: 'attendanceFee', label: '考勤扣款', source: (r) => `考勤导入：¥${fmt(Math.abs(Number(r.attendanceFee)))}` },
   { prop: 'pointsFee', label: '积分扣款', source: (r) => `积分日报晚提交：¥${fmt(r.pointsFee)}` },

@@ -470,11 +470,11 @@ export const performanceApi = {
     panjiaRequest.get<PerformanceSearchDetailRow[]>('/perf/fact/search/details', params),
 
   // 业绩汇总报表（按月/季/年 + 员工聚合新签业绩；经纪人本人、店长本店、总监全员）
-  listSummary: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; pageNum?: number; pageSize?: number }) =>
+  listSummary: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; summaryDimension?: string; pageNum?: number; pageSize?: number }) =>
     panjiaRequest.get<PageResult<PerformanceSummaryRow>>('/perf/fact/summary', params),
 
   // 业绩汇总合计（与 listSummary 同数据权限与筛选条件，跨全部行合计）
-  summaryTotals: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string }) =>
+  summaryTotals: (params: { periodType: string; year: string; quarter?: number; deptId?: string; employeeId?: string; bizType?: string; summaryDimension?: string }) =>
     panjiaRequest.get<{ totalAmount?: number; contractCount?: number; employeeCount?: number }>('/perf/fact/summary/totals', params),
 
   // 业绩排行（按员工聚合新签业绩金额降序，分页；rank 跨页连续）

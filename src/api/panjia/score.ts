@@ -28,9 +28,9 @@ export const scoreApi = {
   myList(params: ScoreQuery) {
     return panjiaRequest.get<PageResult<ScoreRecord>>('/people/score/my/list', params);
   },
-  /** 本人/组织视角的积分每日明细（展开行加载） */
-  myDetails(scoreMonth: string) {
-    return panjiaRequest.get<ScoreDetail[]>('/people/score/my/details', { scoreMonth });
+  /** 本人/组织视角的积分每日明细（展开行加载；总监可按门店、员工筛选） */
+  myDetails(scoreMonth: string, deptId?: string, employeeId?: string) {
+    return panjiaRequest.get<ScoreDetail[]>('/people/score/my/details', { scoreMonth, deptId, employeeId });
   },
   /** 手工新增积分记录（补录/修正；scoreMonth 格式 yyyy-MM；期间未锁定才允许） */
   create(data: {

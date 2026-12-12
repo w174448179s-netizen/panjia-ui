@@ -8,7 +8,24 @@
 </template>
 
 <script setup lang="ts" name="MobileMore">
-const items = [{ path: '/m/performance', label: '业绩汇总' }];
+import { computed } from 'vue';
+import { checkPermi } from '@/utils/permission';
+import { useUserStore } from '@/store/modules/user';
+import { canViewTodo } from '../utils';
+
+const userStore = useUserStore();
+
+const canTodo = computed(() => canViewTodo(userStore.roles));
+const canReimburse = computed(() => checkPermi(['ledger:reimburse:add']));
+const canReferral = computed(() => checkPermi(['ledger:referral:add']));
+
+const items = computed(() => [
+  ...(canTodo.value ? [{ path: '/m/todo', label: '我的待办' }] : []),
+  { path: '/m/performance', label: '业绩汇总' },
+  { path: '/m/perf-manage', label: '新签业绩' },
+  ...(canReimburse.value ? [{ path: '/m/reimburse-create', label: '报销申请' }] : []),
+  ...(canReferral.value ? [{ path: '/m/referral-create', label: '老客户推荐申请' }] : [])
+]);
 </script>
 
 <style scoped>

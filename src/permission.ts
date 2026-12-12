@@ -61,8 +61,10 @@ router.beforeEach(async (to, from) => {
     } catch (e) {
       removeToken();
       NProgress.done();
-      const msg = e instanceof Error ? e.message : String(e);
-      return { path: '/dingtalk-sso', query: { error: '1', msg }, replace: true };
+      const raw = e instanceof Error ? e.message : String(e);
+      // 钉钉授权/网络超时统一转成可操作提示，避免把 SDK 原始文案直接展示给用户
+      const msg = /超时|timeout/i.test(raw) ? '连接超时，请点击重试' : raw;
+      return { path: '/dingtalk-sso', query: { error: '1', msg, redirect: to.fullPath }, replace: true };
     }
   }
   if (getToken()) {

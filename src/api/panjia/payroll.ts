@@ -80,6 +80,8 @@ export interface PayrollDetail {
   perfSchemeCode?: string | null;
   /** 绩效方案计算过程 JSON（{schemeCode,schemeName,schemeType,grade?,tierMin?,tierMax?,perf?,deduct?,fee?}） */
   perfCalcProcess?: string | null;
+  /** 社保扣款计算过程 JSON（{mode:RATIO/CUSTOM/LEVEL_FIXED/EXEMPT,level,base,ratio,fee,employer}；历史批次为空） */
+  socialCalcProcess?: string | null;
   /** 提成点调整叠加值（负值=扣点，算薪时叠加到综合提点；0=无调整） */
   manualAdjust?: number | string | null;
   /** 所有扣点合计（等级扣点 + 未参保自动扣点 + 人工调整，前端「绩效提成扣点」列统一取此值） */

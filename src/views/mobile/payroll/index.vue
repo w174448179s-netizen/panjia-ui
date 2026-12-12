@@ -319,12 +319,36 @@ const incomeItems = computed<DetailLine[]>(() => {
   return rows.filter((item) => item.value !== 0 || (item.label === '保底补足' && !!d.guaranteeCalcProcess));
 });
 
+/** 社保扣款说明：优先取后端 socialCalcProcess（真实门店基数/职级比例/档案核定），历史批次只展示金额 */
+const socialSource = (d: any) => {
+  let p: any = null;
+  try {
+    p = JSON.parse(d?.socialCalcProcess || 'null');
+  } catch {
+    p = null;
+  }
+  const fee = Number(p?.fee ?? d?.socialFee ?? 0);
+  if (!p) return `社保扣款 ¥${fmt2(fee)}（历史批次未记录基数/比例）`;
+  const base = p.base == null ? null : Number(p.base);
+  if (p.mode === 'RATIO' && base != null) {
+    return `基数 ¥${fmt2(base)} × 职级个人比例 ${(Number(p.ratio ?? 0) * 100).toFixed(1)}% = ¥${fmt2(fee)}`;
+  }
+  if (p.mode === 'CUSTOM' && base != null) {
+    const burden = base > 0 && fee <= base ? ` × 个人负担 ${((fee / base) * 100).toFixed(1)}%` : '';
+    return `员工档案核定 ¥${fmt2(fee)}（门店社保基数 ¥${fmt2(base)}${burden}）`;
+  }
+  if (p.mode === 'LEVEL_FIXED' && base != null) {
+    return `职级固定额 ¥${fmt2(fee)}（门店社保基数 ¥${fmt2(base)}）`;
+  }
+  return '员工档案未参保 / 兼职 / 他处已缴，本期无社保扣款';
+};
+
 /** 扣款项（与 PC 工资构成口径一致，只列有值的项，并带计算过程） */
 const deductItems = computed<DetailLine[]>(() => {
   const d: any = detail.value;
   if (!d) return [];
   const rows: DetailLine[] = [
-    { label: '社保', value: d.socialFee, source: `基数 1637.15 × 职级比例 ${((Number(d.socialFee) / 1637.15) * 100).toFixed(1)}% = ¥${fmt2(d.socialFee)}` },
+    { label: '社保', value: d.socialFee, source: socialSource(d) },
     { label: '公积金', value: d.housingFund, source: `员工档案自缴：¥${fmt2(d.housingFund)}` },
     { label: '考勤扣款', value: d.attendanceFee, source: `考勤导入：¥${fmt2(Math.abs(Number(d.attendanceFee ?? 0)))}` },
     { label: '积分扣款', value: d.pointsFee, source: `积分日报晚提交：¥${fmt2(d.pointsFee)}` },

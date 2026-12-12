@@ -76,9 +76,10 @@
     <div v-if="loading" class="m-tip">加载中…</div>
     <div v-else-if="!rows.length" class="m-empty">{{ year }} 年暂无业绩数据</div>
 
-    <div v-for="row in rows" :key="`${row.period}-${row.employeeId}`" class="m-card">
+    <div v-for="row in rows" :key="`${row.period}-${row.employeeId ?? row.deptId}`" class="m-card">
       <div class="m-card-head">
-        <span>{{ row.employeeName || '—' }} · {{ row.deptName || '—' }}</span>
+        <span v-if="row.employeeId">{{ row.employeeName || '—' }} · {{ row.deptName || '—' }}</span>
+        <span v-else>门店 · {{ row.deptName || '—' }}</span>
         <span>{{ row.period }}</span>
       </div>
 
@@ -218,7 +219,9 @@ const filterParams = () => ({
   year: year.value,
   quarter: quarter.value ? Number(quarter.value) : undefined,
   deptId: deptId.value || undefined,
-  employeeId: selectedEmployee.value ? String(selectedEmployee.value.employeeId) : undefined
+  employeeId: selectedEmployee.value ? String(selectedEmployee.value.employeeId) : undefined,
+  // 总监/超管未筛选员工时按门店汇总（不展示个人）；筛选员工后切换为个人维度
+  summaryDimension: canFilterDept.value && !selectedEmployee.value ? 'DEPT' : 'EMPLOYEE'
 });
 
 const { rows, loading, loadingMore, finished, reload: load } = useScrollPagedList<PerformanceSummaryRow>(

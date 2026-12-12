@@ -19,6 +19,43 @@
       </button>
     </div>
 
+    <div v-if="canFilterDept" class="m-filter">
+      <select v-model="deptId" @change="onDeptChange">
+        <option value="">全部门店</option>
+        <option v-for="item in deptOptions" :key="item.id" :value="item.id">{{ item.name }}</option>
+      </select>
+    </div>
+
+    <!-- 店长/总监/超管：按员工（经纪人）筛选 -->
+    <div v-if="canFilterEmployee" class="m-emp-filter">
+      <div v-if="selectedEmployee" class="m-emp-selected">
+        <span>员工：{{ employeeLabel(selectedEmployee) }}</span>
+        <button type="button" class="m-filter-clear" @click="clearEmployee">清除</button>
+      </div>
+      <template v-else>
+        <input
+          v-model="employeeKeyword"
+          type="search"
+          placeholder="输入姓名/工号筛选员工"
+          @input="onEmployeeKeywordInput"
+        />
+        <div v-if="employeeSearching" class="m-tip">搜索中…</div>
+        <div v-else-if="employeeSearched && !employeeOptions.length" class="m-tip">无匹配员工</div>
+        <div v-else-if="employeeOptions.length" class="m-emp-options">
+          <button
+            v-for="item in employeeOptions"
+            :key="item.employeeId"
+            type="button"
+            class="m-emp-option"
+            @click="selectEmployee(item)"
+          >
+            <span>{{ employeeLabel(item) }}</span>
+            <span v-if="item.deptName" class="m-emp-dept">{{ item.deptName }}</span>
+          </button>
+        </div>
+      </template>
+    </div>
+
     <div class="m-filter">
       <input v-model="period" type="month" @change="onPeriodChange" />
       <button type="button" class="m-filter-clear" @click="clearPeriod">清空</button>
@@ -44,24 +81,20 @@
       </div>
       <div class="m-hero">
         <span class="m-hero-num">
-          {{ isCommission ? formatMoney(summary?.totalCommissionAmount) : formatMoney(summary?.totalExpectConvertedAmount) }}
+          {{ isCommission ? formatMoney(summary?.totalCommissionConvertedAmount) : formatMoney(summary?.totalExpectConvertedAmount) }}
         </span>
-        <span class="m-hero-unit">{{ isCommission ? '结佣业绩合计（元）' : '计薪业绩合计（元）' }}</span>
+        <span class="m-hero-unit">计薪业绩合计（元）</span>
       </div>
       <div class="m-grid">
         <div>
           <label>{{ isCommission ? '结佣记录数' : '合同数' }}</label>
           <b>{{ summary?.contractCount ?? 0 }}</b>
         </div>
-        <div v-if="isCommission">
-          <label>计薪业绩（结佣）</label>
-          <b>{{ formatMoney(summary?.totalCommissionConvertedAmount) }}</b>
-        </div>
       </div>
       <div class="m-foot">
         {{
           isCommission
-            ? '按所选结佣月统计，结佣合计与列表一致；计薪业绩按类型系数折算'
+            ? '按所选结佣月统计，仅展示计薪业绩，按类型系数折算'
             : '按新签月统计，卡片展示计薪业绩，按类型系数折算'
         }}
       </div>
@@ -82,8 +115,10 @@
       </div>
 
       <div class="m-hero">
-        <span class="m-hero-num">{{ formatMoney(isCommission ? row.commissionAmount : row.expectConvertedAmount) }}</span>
-        <span class="m-hero-unit">{{ isCommission ? '结佣业绩（元）' : '计薪业绩（元）' }}</span>
+        <span class="m-hero-num">
+          {{ formatMoney(isCommission ? row.commissionConvertedAmount : row.expectConvertedAmount) }}
+        </span>
+        <span class="m-hero-unit">计薪业绩（元）</span>
       </div>
 
       <div class="m-info">
@@ -97,7 +132,7 @@
       </div>
 
       <div v-if="row.propertyAddress" class="m-foot">{{ row.propertyAddress }}</div>
-      <div v-if="!isCommission" class="m-detail-link">查看经纪人业绩分配 ›</div>
+      <div class="m-detail-link">查看经纪人业绩分配 ›</div>
     </div>
 
     <div v-if="rows.length" class="m-more">
@@ -155,10 +190,108 @@
 
 <script setup lang="ts" name="MobilePerfSearch">
 import { computed, onMounted, ref } from 'vue';
-import { performanceApi, type PerformanceFactSearch, type PerformanceSearchDetailRow } from '@/api/panjia/performance';
+import {
+  performanceApi,
+  type PerformanceEmployeeOption,
+  type PerformanceFactSearch,
+  type PerformanceSearchDetailRow
+} from '@/api/panjia/performance';
+import type { DeptNode } from '@/api/panjia/types';
 import { resolveBizNo } from '@/utils/panjiaBiz';
 import { useScrollPagedList } from '@/hooks/useScrollPagedList';
+import { useDeptScope } from '@/hooks/useDeptScope';
+import { useUserStore } from '@/store/modules/user';
 import { currentMonth, formatMoney, formatRatio } from '../utils';
+
+const userStore = useUserStore();
+/** 经纪人由后端强制本人数据，不展示筛选条件 */
+const isAgent = computed(() => userStore.roles.includes('agent'));
+/** 总监/超管：可按门店筛选，与业绩汇总口径一致 */
+const canFilterDept = computed(() =>
+  userStore.roles.some((role) => ['director', 'superadmin'].includes(role))
+);
+/** 店长/总监/超管：可按员工筛选 */
+const canFilterEmployee = computed(() => !isAgent.value);
+
+const deptId = ref('');
+
+// ==================== 门店筛选（数据权限内部门树） ====================
+const { deptTreeData, loadDeptTree } = useDeptScope();
+
+/** 部门树下拉（扁平化，按层级缩进） */
+const deptOptions = computed(() => {
+  const list: { id: string; name: string }[] = [];
+  const walk = (nodes: DeptNode[], depth: number) => {
+    for (const node of nodes) {
+      list.push({
+        id: String(node.deptId),
+        name: `${depth ? `${'—'.repeat(depth)} ` : ''}${node.deptName}`
+      });
+      if (node.children?.length) walk(node.children, depth + 1);
+    }
+  };
+  walk(deptTreeData.value ?? [], 0);
+  return list;
+});
+
+// ==================== 员工筛选（远程搜索） ====================
+const employeeKeyword = ref('');
+const employeeOptions = ref<PerformanceEmployeeOption[]>([]);
+const employeeSearching = ref(false);
+const employeeSearched = ref(false);
+const selectedEmployee = ref<PerformanceEmployeeOption | null>(null);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+const employeeLabel = (emp: PerformanceEmployeeOption) =>
+  `${emp.employeeName}${emp.employeeCode ? `（${emp.employeeCode}）` : ''}`;
+
+const searchEmployees = async (keyword: string) => {
+  employeeSearching.value = true;
+  try {
+    const res: any = await performanceApi.searchEmployeeOptions({
+      keyword,
+      deptId: deptId.value || undefined
+    });
+    if (keyword === employeeKeyword.value.trim()) {
+      employeeOptions.value = res.data ?? [];
+      employeeSearched.value = true;
+    }
+  } catch {
+    if (keyword === employeeKeyword.value.trim()) {
+      employeeOptions.value = [];
+      employeeSearched.value = true;
+    }
+  } finally {
+    employeeSearching.value = false;
+  }
+};
+
+const onEmployeeKeywordInput = () => {
+  const keyword = employeeKeyword.value.trim();
+  if (searchTimer) clearTimeout(searchTimer);
+  employeeSearched.value = false;
+  if (!keyword) {
+    employeeOptions.value = [];
+    return;
+  }
+  searchTimer = setTimeout(() => void searchEmployees(keyword), 300);
+};
+
+const selectEmployee = async (emp: PerformanceEmployeeOption) => {
+  selectedEmployee.value = emp;
+  employeeKeyword.value = '';
+  employeeOptions.value = [];
+  employeeSearched.value = false;
+  await load();
+};
+
+const clearEmployee = async () => {
+  selectedEmployee.value = null;
+  employeeKeyword.value = '';
+  employeeOptions.value = [];
+  employeeSearched.value = false;
+  await load();
+};
 
 const period = ref(currentMonth());
 const dimension = ref<'SIGN' | 'COMMISSION'>('SIGN');
@@ -172,6 +305,8 @@ const { rows, loading, loadingMore, finished, summary, reload: load } = useScrol
     const res: any = await performanceApi.searchByContract({
       period: period.value,
       dateType: dimension.value,
+      deptId: deptId.value || undefined,
+      employeeId: selectedEmployee.value ? String(selectedEmployee.value.employeeId) : undefined,
       settled: settled.value === '' ? undefined : settled.value === 'true',
       bizType: bizType.value || undefined,
       pageNum,
@@ -196,7 +331,11 @@ const bizTypeText = (type?: string) => type || '—';
 /** 结佣类型下拉选项（与查询同数据范围，随期间刷新） */
 const loadBizTypes = async () => {
   try {
-    const res: any = await performanceApi.listSearchBizTypes({ period: period.value });
+    const res: any = await performanceApi.listSearchBizTypes({
+      period: period.value,
+      deptId: deptId.value || undefined,
+      employeeId: selectedEmployee.value ? String(selectedEmployee.value.employeeId) : undefined
+    });
     bizTypes.value = res.data ?? [];
     if (bizType.value && !bizTypes.value.includes(bizType.value)) {
       bizType.value = '';
@@ -207,6 +346,16 @@ const loadBizTypes = async () => {
 };
 
 const onPeriodChange = async () => {
+  await loadBizTypes();
+  await load();
+};
+
+/** 切换门店：清空员工筛选（员工选项按门店过滤，避免跨店不一致） */
+const onDeptChange = async () => {
+  selectedEmployee.value = null;
+  employeeKeyword.value = '';
+  employeeOptions.value = [];
+  employeeSearched.value = false;
   await loadBizTypes();
   await load();
 };
@@ -226,9 +375,8 @@ const clearPeriod = async () => {
   await load();
 };
 
-/** 点击合同卡片查看该单号下该月各经纪人的业绩分配（仅新签维度） */
+/** 点击合同卡片查看该单号下各经纪人的业绩分配（新签/结佣维度均可查看） */
 const openDetail = async (row: PerformanceFactSearch) => {
-  if (isCommission.value) return;
   const bizNo = resolveBizNo(row.bizType, row.contractNo, row.orderNo);
   if (!bizNo) return;
   detailBizNo.value = bizNo;
@@ -236,7 +384,11 @@ const openDetail = async (row: PerformanceFactSearch) => {
   detailVisible.value = true;
   detailLoading.value = true;
   try {
-    const res: any = await performanceApi.getSearchDetails({ bizNo, period: row.period || undefined });
+    // 结佣月与业绩归属月不一定相同，结佣维度按业务键查全周期分配，避免按月过滤后查不到明细
+    const res: any = await performanceApi.getSearchDetails({
+      bizNo,
+      period: isCommission.value ? undefined : row.period || undefined
+    });
     detailRows.value = res.data ?? [];
   } finally {
     detailLoading.value = false;
@@ -244,6 +396,9 @@ const openDetail = async (row: PerformanceFactSearch) => {
 };
 
 onMounted(async () => {
+  if (canFilterDept.value) {
+    await loadDeptTree();
+  }
   await loadBizTypes();
   await load();
 });
@@ -252,6 +407,69 @@ onMounted(async () => {
 <style scoped>
 .m-filter-extra {
   margin-top: 8px;
+}
+
+.m-emp-filter {
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 10px;
+
+  input {
+    width: 100%;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 14px;
+    color: #303133;
+    background: #f5f7fa;
+    border: 1px solid #e4e7ed;
+    border-radius: 8px;
+    box-sizing: border-box;
+    outline: none;
+  }
+}
+
+.m-emp-selected {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #303133;
+}
+
+.m-filter-clear {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #606266;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 14px;
+}
+
+.m-emp-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.m-emp-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  font-size: 14px;
+  color: #303133;
+  text-align: left;
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+}
+
+.m-emp-dept {
+  font-size: 12px;
+  color: #909399;
 }
 
 .m-filter .m-filter-clear {

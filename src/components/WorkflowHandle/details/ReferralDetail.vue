@@ -17,7 +17,7 @@
       <el-descriptions-item label="支出金额">{{ formatMoney(detail.totalAmount) }}</el-descriptions-item>
       <el-descriptions-item label="状态">{{ statusLabel(detail.status) }}</el-descriptions-item>
       <el-descriptions-item label="收款对象">
-        {{ detail.receiverType === 'STORE_MANAGER' ? '店长（需上传转账记录）' : '其他' }}
+        {{ detail.receiverType === 'STORE_MANAGER' ? '本人（需上传转账记录）' : '其他' }}
       </el-descriptions-item>
       <el-descriptions-item label="收款方">{{ detail.payeeName || '—' }}</el-descriptions-item>
       <el-descriptions-item label="收款账号">{{ detail.payeeAccountNo || '—' }}</el-descriptions-item>
@@ -40,7 +40,7 @@
       <el-descriptions-item label="出纳凭证" :span="3">
         <OssImageView :oss-ids="detail.voucherOssIds" />
       </el-descriptions-item>
-      <el-descriptions-item label="店长回执" :span="3">
+      <el-descriptions-item label="本人回执" :span="3">
         <OssImageView :oss-ids="detail.receiptOssIds" />
       </el-descriptions-item>
       <el-descriptions-item label="备注" :span="3">{{ detail.remark || '—' }}</el-descriptions-item>

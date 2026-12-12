@@ -189,10 +189,14 @@
           <el-input-number v-model="form.totalAmount" :precision="2" :min="0.01" :step="100" controls-position="right" style="width: 220px" />
         </el-form-item>
         <el-form-item label="收款对象" required>
-          <el-radio-group v-model="form.receiverType">
-            <el-radio value="STORE_MANAGER">店长（需上传转账记录）</el-radio>
+          <el-radio-group v-model="form.receiverType" @change="handleReceiverChange">
+            <el-radio value="STORE_MANAGER">本人（需上传转账记录）</el-radio>
             <el-radio value="OTHER">其他</el-radio>
           </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.receiverType === 'STORE_MANAGER'" label=" ">
+          <span v-if="myCard?.bankCardNo" class="receiver-hint">已从花名册同步本人收款卡，可按需修改。</span>
+          <span v-else class="receiver-hint warn">未在花名册维护银行卡信息，请先到花名册完善，或直接手动填写。</span>
         </el-form-item>
         <el-form-item label="收款方户名" required>
           <el-input v-model.trim="form.payeeName" placeholder="请输入收款方户名" style="width: 320px" />
@@ -281,7 +285,7 @@
           type="info"
           :closable="false"
           show-icon
-          title="推荐奖不计入成本；确认后同步到部门收支（展示项），并自动匹配对公流水。转给店长的，需店长后续上传转账记录。"
+          title="推荐奖不计入成本；确认后同步到部门收支（展示项），并自动匹配对公流水。收款对象为本人的，需本人后续上传转账记录。"
         />
       </el-form>
       <template #footer>
@@ -290,7 +294,7 @@
       </template>
     </el-dialog>
 
-    <!-- 店长上传转账记录 -->
+    <!-- 本人上传转账记录 -->
     <el-dialog v-model="receiptVisible" title="上传转账记录" width="560px" destroy-on-close>
       <el-form label-width="110px">
         <el-form-item label="推荐奖单号">{{ receiptTarget?.applyNo }}</el-form-item>
@@ -324,7 +328,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="合同业绩金额">{{ formatMoney(detail.contractAmount) }}</el-descriptions-item>
           <el-descriptions-item label="收款对象">
-            {{ detail.receiverType === 'STORE_MANAGER' ? '店长' : '其他' }}
+            {{ detail.receiverType === 'STORE_MANAGER' ? '本人' : '其他' }}
           </el-descriptions-item>
           <el-descriptions-item label="收款方">{{ detail.payeeName }}</el-descriptions-item>
           <el-descriptions-item label="收款账号">{{ detail.payeeAccountNo }}</el-descriptions-item>
@@ -339,7 +343,7 @@
           <el-descriptions-item label="出纳凭证" :span="2">
             <OssImageView :oss-ids="detail.voucherOssIds" />
           </el-descriptions-item>
-          <el-descriptions-item label="店长回执" :span="2">
+          <el-descriptions-item label="本人回执" :span="2">
             <OssImageView :oss-ids="detail.receiptOssIds" />
           </el-descriptions-item>
           <el-descriptions-item label="审批时间">{{ formatTime(detail.approveTime) }}</el-descriptions-item>
@@ -387,6 +391,7 @@ import OssImageView from '@/components/OssImageView/index.vue';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import { useUserStore } from '@/store/modules/user';
 import { referralApi } from '@/api/panjia/referral';
+import type { MyPayeeCard } from '@/api/panjia/reimburse';
 import type {
   ReferralApply,
   ReferralContractCheck,
@@ -501,6 +506,7 @@ const handleSizeChange = () => {
 
 // ---------------- 发起推荐奖 ----------------
 const createVisible = ref(false);
+const myCard = ref<MyPayeeCard | null>(null);
 const contractChecked = ref(false);
 const checkedContractNo = ref('');
 const contractCheck = ref<ReferralContractCheck | null>(null);
@@ -520,8 +526,43 @@ const form = reactive({
   remark: ''
 });
 
-const openCreate = () => {
+const openCreate = async () => {
   createVisible.value = true;
+  await loadMyCard();
+  applyMyCard();
+};
+
+const formatMyCardBank = (card?: MyPayeeCard | null) => {
+  if (!card?.bankName) return '';
+  return card.bankBranch ? `${card.bankName} ${card.bankBranch}` : card.bankName;
+};
+
+const loadMyCard = async () => {
+  try {
+    myCard.value = await referralApi.myCard();
+  } catch {
+    myCard.value = null;
+  }
+};
+
+const applyMyCard = () => {
+  if (!myCard.value?.bankCardNo) return;
+  form.payeeName = myCard.value.employeeName ?? '';
+  form.payeeAccountNo = myCard.value.bankCardNo;
+  form.payeeBank = formatMyCardBank(myCard.value);
+};
+
+const handleReceiverChange = async (value: string | number | boolean | undefined) => {
+  if (value === 'STORE_MANAGER') {
+    if (!myCard.value) {
+      await loadMyCard();
+    }
+    applyMyCard();
+    return;
+  }
+  form.payeeName = '';
+  form.payeeAccountNo = '';
+  form.payeeBank = '';
 };
 
 const resetCreate = () => {
@@ -718,7 +759,7 @@ const submitPaid = async () => {
   }
 };
 
-// ---------------- 店长上传转账记录 ----------------
+// ---------------- 本人上传转账记录 ----------------
 const receiptVisible = ref(false);
 const receiptTarget = ref<ReferralApply | null>(null);
 const receiptOssIds = ref('');
@@ -822,6 +863,15 @@ onMounted(() => {
     margin-left: 8px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
+  }
+
+  .receiver-hint {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .receiver-hint.warn {
+    color: var(--el-color-warning);
   }
 
   .amount-strong {

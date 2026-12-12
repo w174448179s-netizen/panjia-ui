@@ -1,6 +1,6 @@
 import panjiaRequest from './index';
 import type { PageQuery, PageResult } from './types';
-import type { ReimbursePayAccount } from './reimburse';
+import type { MyPayeeCard, ReimbursePayAccount } from './reimburse';
 
 type ReferralId = string | number;
 
@@ -115,6 +115,10 @@ export const referralApi = {
     return unwrap<ReferralContractCheck>(
       panjiaRequest.get('/ledger/referral/contract-check', { contractNo })
     );
+  },
+  /** 本人收款账户（花名册工资卡），未维护返回 null */
+  myCard() {
+    return unwrap<MyPayeeCard | null>(panjiaRequest.get('/ledger/referral/my-card'));
   },
   create(data: ReferralCreateData) {
     return unwrap<ReferralId>(panjiaRequest.post('/ledger/referral', data));

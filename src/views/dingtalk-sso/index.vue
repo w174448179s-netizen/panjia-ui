@@ -5,7 +5,7 @@
       <h3>{{ failed ? '钉钉免登失败' : '正在通过钉钉免登…' }}</h3>
       <p class="sso-tip">{{ tip }}</p>
       <div v-if="failed" class="sso-actions">
-        <el-button v-if="!fromGuardError" type="primary" @click="start(true)">重 试</el-button>
+        <el-button type="primary" @click="fromGuardError ? retryGuardLogin() : start(true)">重 试</el-button>
         <el-button v-if="appKey && !inDingTalk && !fromGuardError" @click="oauthFallback">钉钉授权登录</el-button>
         <!-- 手机端/路由守卫判定失败时，不暴露后台账号密码登录入口 -->
         <el-button v-if="!mobileDevice && !fromGuardError" @click="goLogin">账号密码登录</el-button>
@@ -41,6 +41,13 @@ const mobileDevice = isMobileDevice();
 const fromGuardError = route.query.error === '1';
 
 const goLogin = () => router.replace('/login');
+
+/** 路由守卫免登失败时记录的原页面，重试时整页重载，重置钉钉 JSAPI 状态后重新免登 */
+const retryTarget = (() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
+  return redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/m/score';
+})();
+const retryGuardLogin = () => window.location.replace(retryTarget);
 
 const fail = (e: unknown) => {
   failed.value = true;
@@ -164,10 +171,11 @@ onMounted(() => {
   // 路由守卫已判定免登失败：只展示原因，不再自动重试，也不提供任何绕过入口
   if (fromGuardError) {
     failed.value = true;
-    tip.value =
+    const msg =
       typeof route.query.msg === 'string' && route.query.msg
         ? route.query.msg
         : '当前钉钉账号未绑定系统账号，请联系管理员处理';
+    tip.value = /超时/.test(msg) ? `${msg}；多次失败请退出钉钉后重新进入` : msg;
     return;
   }
   start();

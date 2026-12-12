@@ -400,7 +400,7 @@ const INCOME_COLS: ColDef[] = [
 ];
 
 const DEDUCT_COLS: ColDef[] = [
-  { prop: 'socialFee', label: '社保', width: 90, source: '1637.15 × 职级比例' },
+  { prop: 'socialFee', label: '社保', width: 90, source: '门店社保基数 × 职级个人比例，或员工档案核定金额' },
   { prop: 'housingFund', label: '公积金', width: 90, source: '员工档案自缴金额' },
   { prop: 'attendanceFee', label: '考勤扣款', width: 95, source: '考勤Excel导入：迟到×20 + 旷工/请假标准' },
   { prop: 'pointsFee', label: '积分扣款', width: 90, source: '积分日报晚提交处罚：5元/次' },
