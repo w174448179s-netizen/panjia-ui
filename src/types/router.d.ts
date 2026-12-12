@@ -8,7 +8,9 @@ declare module 'vue-router' {
     activeMenu?: string;
     icon?: string;
     breadcrumb?: boolean;
-    menuId?: number;
+    menuId?: number | string;
+    /** 移动端页面对应的 PC 菜单路径（用于按菜单角色解析数据权限） */
+    mobileMenuPath?: string;
   }
 
   interface _RouteRecordBase {

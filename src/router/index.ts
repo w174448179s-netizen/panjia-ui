@@ -64,49 +64,49 @@ export const constantRoutes: RouteRecordRaw[] = [
         path: 'score',
         name: 'MobileScore',
         component: () => import('@/views/mobile/score/index.vue'),
-        meta: { title: '积分查询' }
+        meta: { title: '积分查询', mobileMenuPath: '/comprehensive/my-score' }
       },
       {
         path: 'attendance',
         name: 'MobileAttendance',
         component: () => import('@/views/mobile/attendance/index.vue'),
-        meta: { title: '考勤查询' }
+        meta: { title: '考勤查询', mobileMenuPath: '/comprehensive/my-attendance' }
       },
       {
         path: 'payroll',
         name: 'MobilePayroll',
         component: () => import('@/views/mobile/payroll/index.vue'),
-        meta: { title: '工资查询' }
+        meta: { title: '工资查询', mobileMenuPath: '/comprehensive/my-salary' }
       },
       {
         path: 'payroll/commission',
         name: 'MobilePayrollCommission',
         component: () => import('@/views/mobile/commission/index.vue'),
-        meta: { title: '结佣明细' }
+        meta: { title: '结佣明细', mobileMenuPath: '/comprehensive/my-salary' }
       },
       {
         path: 'performance',
         name: 'MobilePerformance',
         component: () => import('@/views/mobile/performance/index.vue'),
-        meta: { title: '业绩汇总' }
+        meta: { title: '业绩汇总', mobileMenuPath: '/comprehensive/summary' }
       },
       {
         path: 'perf-search',
         name: 'MobilePerfSearch',
         component: () => import('@/views/mobile/perf-search/index.vue'),
-        meta: { title: '业绩查询' }
+        meta: { title: '业绩查询', mobileMenuPath: '/comprehensive/search' }
       },
       {
         path: 'perf-manage',
         name: 'MobilePerfManage',
         component: () => import('@/views/mobile/perf-manage/index.vue'),
-        meta: { title: '新签业绩' }
+        meta: { title: '新签业绩', mobileMenuPath: '/performance/manage' }
       },
       {
         path: 'todo',
         name: 'MobileTodo',
         component: () => import('@/views/mobile/todo/index.vue'),
-        meta: { title: '我的待办' }
+        meta: { title: '我的待办', mobileMenuPath: '/task/taskWaiting' }
       },
       {
         path: 'reimburse-create',

@@ -192,11 +192,10 @@ import { FLOW_TYPE_TABS, bizType, bizDetail } from '@/hooks/workflow/useWorkflow
 import { reimburseApi, type ReimbursePayAccount } from '@/api/panjia/reimburse';
 import { referralApi } from '@/api/panjia/referral';
 import ImageUpload from '@/components/ImageUpload/index.vue';
-import { useUserStore } from '@/store/modules/user';
-import { canViewTodo } from '../utils';
+import { resolveMenuIdByPath } from '@/utils/mobileMenu';
 
-const userStore = useUserStore();
-const canAccess = computed(() => canViewTodo(userStore.roles));
+/** 与 PC 一致：是否被授权「我的待办」菜单 */
+const canAccess = computed(() => Boolean(resolveMenuIdByPath('/task/taskWaiting')));
 
 const tabs = [
   { label: '全部', code: '' },

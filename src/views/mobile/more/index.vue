@@ -10,12 +10,10 @@
 <script setup lang="ts" name="MobileMore">
 import { computed } from 'vue';
 import { checkPermi } from '@/utils/permission';
-import { useUserStore } from '@/store/modules/user';
-import { canViewTodo } from '../utils';
+import { resolveMenuIdByPath } from '@/utils/mobileMenu';
 
-const userStore = useUserStore();
-
-const canTodo = computed(() => canViewTodo(userStore.roles));
+/** 与 PC 一致：是否被授权「我的待办」菜单 */
+const canTodo = computed(() => Boolean(resolveMenuIdByPath('/task/taskWaiting')));
 const canReimburse = computed(() => checkPermi(['ledger:reimburse:add']));
 const canReferral = computed(() => checkPermi(['ledger:referral:add']));
 

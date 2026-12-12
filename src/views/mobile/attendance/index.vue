@@ -200,17 +200,13 @@ import { currentMonth, formatDays, recentMonthOptions, recentMonthRange } from '
 const userStore = useUserStore();
 /** 经纪人由后端强制本人数据，不展示筛选条件 */
 const isAgent = computed(() => userStore.roles.includes('agent'));
-/** 总监/超管：可按门店筛选，与业绩汇总口径一致 */
-const canFilterDept = computed(() =>
-  userStore.roles.some((role) => ['director', 'superadmin'].includes(role))
-);
 /** 店长/总监/超管：可按员工筛选（员工搜索依赖业绩查询权限） */
 const canFilterEmployee = computed(() => !isAgent.value && checkPermi(['perf:fact:list']));
 
 const deptId = ref('');
 
 // ==================== 门店筛选（数据权限内部门树） ====================
-const { deptTreeData, loadDeptTree } = useDeptScope();
+const { deptTreeData, deptLocked, selfOnly, loadDeptTree } = useDeptScope();
 
 /** 部门树下拉（扁平化，按层级缩进） */
 const deptOptions = computed(() => {
@@ -227,6 +223,11 @@ const deptOptions = computed(() => {
   walk(deptTreeData.value ?? [], 0);
   return list;
 });
+
+/** 当前菜单数据权限覆盖多个门店时可按门店筛选（与 PC 门店下拉口径一致） */
+const canFilterDept = computed(
+  () => !selfOnly.value && !deptLocked.value && deptOptions.value.length > 1
+);
 
 // ==================== 员工筛选（远程搜索） ====================
 const employeeKeyword = ref('');
@@ -479,7 +480,7 @@ const submitApply = async () => {
 };
 
 onMounted(async () => {
-  if (canFilterDept.value) {
+  if (!isAgent.value) {
     await loadDeptTree();
   }
   await load();

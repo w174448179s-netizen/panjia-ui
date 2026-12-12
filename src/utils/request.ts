@@ -87,6 +87,13 @@ export async function extractErrorMessage(error: any): Promise<string | undefine
   return normalizeErrorMessage(error?.message);
 }
 
+/** 菜单路径归一化：去掉多余斜杠与结尾斜杠，统一带前导斜杠 */
+function normalizeMenuPath(path?: string): string {
+  if (!path) return '';
+  const normalized = path.replace(/\/+/g, '/').replace(/\/$/, '');
+  return normalized.startsWith('/') ? normalized : `/${normalized}`;
+}
+
 export const globalHeaders = () => {
   return {
     Authorization: 'Bearer ' + getToken(),
@@ -113,7 +120,22 @@ service.interceptors.request.use(
     config.headers['Content-Language'] = getLanguage();
 
     // 当前菜单 ID：后端据此按菜单归属解析数据权限（店长/店东各是各的，不跨菜单取大）
-    const menuId = router.currentRoute.value.meta?.menuId;
+    const currentRoute = router.currentRoute.value;
+    let menuId = currentRoute.meta?.menuId;
+    // 移动端页面是静态路由，首次进入时布局组件的菜单解析可能还没执行完，
+    // 这里按 meta.mobileMenuPath 兜底解析一次，保证每个请求都带上菜单上下文。
+    if (!menuId && currentRoute.meta?.mobileMenuPath) {
+      const target = normalizeMenuPath(currentRoute.meta.mobileMenuPath);
+      const matched = router.getRoutes().find((record) => {
+        if (!record.meta?.menuId) return false;
+        return normalizeMenuPath(record.path) === target;
+      });
+      if (matched?.meta?.menuId) {
+        // 菜单 ID 是 19 位雪花号，必须按字符串透传，转 Number 会丢精度取到错误菜单
+        menuId = String(matched.meta.menuId);
+        currentRoute.meta.menuId = menuId;
+      }
+    }
     if (menuId) {
       config.headers['X-Menu-Id'] = String(menuId);
     }

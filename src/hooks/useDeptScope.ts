@@ -174,7 +174,15 @@ export function useDeptScope() {
   const loadDeptTree = async (force = false) => {
     // 首屏挂载时用户信息已就绪，先校验缓存归属，避免吃到上一账号的残留数据
     ensureCacheForCurrentUser(userStore.userId);
-    await Promise.all([loadTree(force), loadScope(force)]);
+    // 移动端进入页面时才注入菜单 ID：与缓存菜单不一致时丢弃旧数据权限，按新菜单重新解析
+    const currentMenuId = router.currentRoute.value.meta?.menuId;
+    if (currentMenuId !== cachedMenuId) {
+      cachedMenuId = currentMenuId;
+      dataScope.value = null;
+    }
+    // 每次进入页面都重新解析数据权限：角色/菜单授权（如给店东勾上或取消某菜单）调整后，
+    // 不需要重新登录或切换菜单，返回页面即按最新授权取数。
+    await Promise.all([loadTree(force), loadScope(true)]);
   };
 
   return { deptLocked, selfOnly, defaultDeptId, deptTreeRaw, deptTreeData, dataScope, loadDeptTree };

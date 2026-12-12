@@ -11,14 +11,6 @@ export function isSalaryVerified() {
   return salaryVerified;
 }
 
-/** 「我的待办」菜单授权角色：与电脑端菜单授权保持一致（总监/财务，超管全量） */
-export const TODO_ROLE_KEYS = ['director', 'finance', 'superadmin'];
-
-/** 当前角色是否可见「我的待办」 */
-export function canViewTodo(roles: string[]): boolean {
-  return roles.some((role) => TODO_ROLE_KEYS.includes(role));
-}
-
 /** 当前月份，格式 YYYY-MM */
 export function currentMonth(): string {
   const now = new Date();

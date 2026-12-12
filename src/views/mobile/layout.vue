@@ -26,12 +26,20 @@
 </template>
 
 <script setup lang="ts" name="MobileLayout">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useUserStore } from '@/store/modules/user';
+import { applyMobileMenuContext } from '@/utils/mobileMenu';
 
 const route = useRoute();
 const userStore = useUserStore();
+
+// 进入移动端页面前注入对应 PC 菜单 ID，使数据权限按该菜单的角色解析（与 PC 一致）
+watch(
+  () => route.path,
+  () => applyMobileMenuContext(route),
+  { immediate: true }
+);
 
 const tabs = [
   { path: '/m/score', label: '积分' },
