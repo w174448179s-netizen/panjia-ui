@@ -123,7 +123,7 @@
             style="width: 100%"
             @change="handleSubjectChange"
           />
-          <div class="form-tip">自动取数科目（佣金/工资）不允许手工录入。</div>
+          <div class="form-tip">自动取数科目（佣金/工资/门店租金）不允许手工录入。</div>
           <div v-if="selectedSubject?.dedupePeriod" class="form-tip warn">
             该科目为「不可叠加」科目：同部门下的生效期间不能重叠，重复保存会提示修改已有记录。
           </div>
@@ -340,7 +340,7 @@ const amountLabel = computed(() => {
   return activeDirection.value === 'EXPENSE' ? '金额（支出）' : '金额（收入）';
 });
 
-/** 房租：从起租月起每月各计入录入金额（月租金） */
+/** 房租：从起租月起每月各计入录入金额（月租金）；历史手工录入仍按此口径展示 */
 const rentMonthlyText = computed(() => {
   const range = previewRange.value;
   if (!range || form.amount == null) return '—';

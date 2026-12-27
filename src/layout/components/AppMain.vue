@@ -1,5 +1,6 @@
 <template>
   <section class="app-main">
+    <rent-reminder />
     <router-view v-slot="{ Component, route }">
       <transition :enter-active-class="animate" mode="out-in">
         <keep-alive :include="tagsViewStore.cachedViews">
@@ -17,6 +18,7 @@ import { useFullHeightTable } from '@/hooks/table/useFullHeightTable';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import IframeToggle from './IframeToggle/index.vue';
+import RentReminder from './RentReminder/index.vue';
 
 const route = useRoute();
 const tagsViewStore = useTagsViewStore();
