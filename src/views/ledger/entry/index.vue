@@ -124,6 +124,9 @@
             @change="handleSubjectChange"
           />
           <div class="form-tip">自动取数科目（佣金/工资）不允许手工录入。</div>
+          <div v-if="selectedSubject?.dedupePeriod" class="form-tip warn">
+            该科目为「不可叠加」科目：同部门下的生效期间不能重叠，重复保存会提示修改已有记录。
+          </div>
         </el-form-item>
         <el-form-item label="部门" prop="deptId">
           <PanjiaDeptSelect
@@ -146,7 +149,7 @@
             style="width: 220px"
           />
           <span class="form-tip inline">
-            {{ isRentSubject ? '填写本合同一次性支付的总房租金' : activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
+            {{ isRentSubject ? '填写每月房租金，从起租月起逐月计入' : activeDirection === 'EXPENSE' ? '正数=支出，负数=冲减/退款' : '正数=收入，负数=退款冲减' }}
           </span>
         </el-form-item>
 
@@ -174,7 +177,8 @@
           <div class="preview-box">
             <div>生效期间：{{ previewText }}</div>
             <div v-if="isRentSubject" class="sub">
-              房租按生效期间每个月各计入 {{ rentMonthlyText }}（BR-005），不按总额分摊。
+              房租从起租月起每月各计入 {{ rentMonthlyText }}（BR-005），不按总额分摊；
+              失效所在月归下一段期间、本期不计（失效日为月末时该月计入）。
             </div>
             <div v-else class="sub">
               跨月录入时，只要归属月与该期间有交集，该笔金额在该月报表中整笔计入（不按天折算）。
@@ -197,7 +201,7 @@
         :closable="false"
         show-icon
         class="import-tip"
-        title="表格列：记账流水号 / 方向 / 科目路径 / 部门 / 金额 / 生效日期 / 失效日期 / 备注。记账流水号可不填（自动生成），方向可留空（按科目自动判定），科目路径按「一级/二级/三级」填写，部门必须是末级部门。"
+        title="表格列：记账流水号 / 方向 / 科目路径 / 部门 / 金额 / 生效日期 / 失效日期 / 备注。记账流水号可不填（自动生成），方向可留空（按科目自动判定），科目路径按「一级/二级/三级」填写，部门必须是末级部门。同一科目同期间可填写多行，金额分别计入并累加；记账流水号在文件内及系统中不可重复。科目配置中标记为「不可叠加」的科目（如房租），同部门下的生效期间不能重叠。"
       />
       <el-upload
         drag
@@ -336,7 +340,7 @@ const amountLabel = computed(() => {
   return activeDirection.value === 'EXPENSE' ? '金额（支出）' : '金额（收入）';
 });
 
-/** 房租：生效期间覆盖的每个月各计入录入金额（月租金） */
+/** 房租：从起租月起每月各计入录入金额（月租金） */
 const rentMonthlyText = computed(() => {
   const range = previewRange.value;
   if (!range || form.amount == null) return '—';
@@ -344,10 +348,14 @@ const rentMonthlyText = computed(() => {
   return `${Number(form.amount).toFixed(2)} 元（共 ${months} 个月）`;
 });
 
+/** 房租归属月数量：起租月计入，失效月不计（失效日为月末时计入），至少 1 个月 */
 function countMonths(start: string, end: string) {
   const [sy, sm] = start.split('-').map(Number);
   const [ey, em] = end.split('-').map(Number);
-  return Math.max((ey - sy) * 12 + (em - sm) + 1, 1);
+  const lastDay = new Date(ey, em, 0).getDate();
+  const endIsMonthEnd = Number(end.slice(8, 10)) === lastDay;
+  const months = (ey - sy) * 12 + (em - sm) + (endIsMonthEnd ? 0 : -1);
+  return Math.max(months + 1, 1);
 }
 
 function currentMonth() {
@@ -480,8 +488,7 @@ async function handleSubmit() {
       ElMessage.success('录入已更新');
     } else {
       await ledgerApi.createEntry(payload);
-      // 后端按 同科目 + 同部门 + 同生效/失效日期 做 upsert，已存在则更新
-      ElMessage.success('录入已保存（相同科目与日期的记录自动更新）');
+      ElMessage.success('录入已保存');
     }
     dialogVisible.value = false;
     await loadEntries();
@@ -602,6 +609,9 @@ onMounted(async () => {
   width: auto;
   margin-left: 10px;
   margin-top: 0;
+}
+.form-tip.warn {
+  color: #e6a23c;
 }
 .preview-box {
   width: 100%;

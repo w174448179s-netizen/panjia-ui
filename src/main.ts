@@ -20,6 +20,7 @@ import plugins from './plugins/index';
 import './permission';
 import router from './router';
 import store from './store';
+import { setupVersionAutoRefresh } from './utils/versionRefresh';
 
 VxeUI.setConfig({
   zIndex: 999999
@@ -40,3 +41,5 @@ app.use(plugins);
 directive(app);
 
 app.mount('#app');
+
+setupVersionAutoRefresh();

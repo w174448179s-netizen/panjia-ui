@@ -91,15 +91,6 @@
               撤回
             </el-button>
             <el-button
-              v-if="row.status === 'APPROVED'"
-              link
-              type="success"
-              v-hasPermi="['ledger:reimburse:pay']"
-              @click="openPaid(row)"
-            >
-              确认已转账
-            </el-button>
-            <el-button
               v-if="row.status === 'APPROVED' || row.status === 'PAID'"
               link
               type="danger"
@@ -226,6 +217,12 @@
         <el-form-item label="备注">
           <el-input v-model.trim="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit />
         </el-form-item>
+        <el-form-item label="报销附件">
+          <div class="attachment-box">
+            <ImageUpload v-model="form.attachmentOssIds" :limit="9" :file-size="10" />
+            <div class="form-tip">可上传发票、收据等图片（最多 9 张，单张不超过 10MB）</div>
+          </div>
+        </el-form-item>
         <el-form-item label="报销合计">
           <span class="total-amount">{{ formatMoney(totalAmount) }}</span>
           <span class="total-tip">提交后由总监审核并指定付款账户，出纳按指定账户确认转账。</span>
@@ -234,59 +231,6 @@
       <template #footer>
         <el-button @click="createVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" :disabled="!canSubmit" @click="submitCreate">提交审批</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 出纳确认转账 -->
-    <el-dialog v-model="paidVisible" title="确认已转账" width="620px" destroy-on-close>
-      <el-form :model="paidForm" label-width="110px">
-        <el-form-item label="报销单号">
-          <span>{{ paidTarget?.applyNo }}</span>
-          <span class="paid-amount">￥{{ formatMoney(paidTarget?.totalAmount) }}</span>
-        </el-form-item>
-        <el-form-item label="付款账户" required>
-          <span v-if="paidTarget?.paymentAccountName" class="paid-account-name">
-            {{ paidTarget.paymentAccountName }}
-            <el-tag size="small" type="info" class="ml8">总监审核指定</el-tag>
-          </span>
-          <span v-else-if="paidTarget?.paymentAccountType">
-            {{ payAccountLabel(paidTarget.paymentAccountType) }}
-            <span class="account-hint">（总监审核未指定具体账户，请按原账户类型付款）</span>
-          </span>
-          <el-radio-group v-else v-model="paidForm.paymentAccountType">
-            <el-radio value="CORP">对公账户</el-radio>
-            <el-radio value="CCB">建行私卡</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="转账时间" required>
-          <el-date-picker
-            v-model="paidForm.paymentTime"
-            type="datetime"
-            value-format="YYYY-MM-DDTHH:mm:ss"
-            placeholder="选择转账时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-        <el-form-item label="交易流水号" :required="paidForm.paymentAccountType === 'CORP'">
-          <el-input
-            v-model.trim="paidForm.transactionSerialNo"
-            placeholder="对公转账必填，用于与对公流水自动匹配"
-            maxlength="80"
-          />
-        </el-form-item>
-        <el-form-item label="转账凭证">
-          <ImageUpload v-model="paidForm.voucherOssIds" :limit="9" :file-size="10" />
-        </el-form-item>
-        <el-alert
-          type="info"
-          :closable="false"
-          show-icon
-          title="确认后系统将报销金额按科目与承担店组同步到部门收支表，并自动匹配对公流水。"
-        />
-      </el-form>
-      <template #footer>
-        <el-button @click="paidVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitPaid">确认已转账</el-button>
       </template>
     </el-dialog>
 
@@ -309,7 +253,10 @@
           </el-descriptions-item>
           <el-descriptions-item label="交易流水号">{{ detail.transactionSerialNo || '—' }}</el-descriptions-item>
           <el-descriptions-item label="转账时间">{{ formatTime(detail.paymentTime) }}</el-descriptions-item>
-          <el-descriptions-item label="凭证附件" :span="2">
+          <el-descriptions-item label="报销附件" :span="2">
+            <OssImageView :oss-ids="detail.attachmentOssIds" />
+          </el-descriptions-item>
+          <el-descriptions-item label="转账凭证" :span="2">
             <OssImageView :oss-ids="detail.voucherOssIds" />
           </el-descriptions-item>
           <el-descriptions-item label="审批人">{{ detail.approverId ? detail.approverId : '—' }}</el-descriptions-item>
@@ -356,8 +303,8 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance } from 'element-plus';
-import ImageUpload from '@/components/ImageUpload/index.vue';
 import OssImageView from '@/components/OssImageView/index.vue';
+import ImageUpload from '@/components/ImageUpload/index.vue';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import { useUserStore } from '@/store/modules/user';
 import { reimburseApi } from '@/api/panjia/reimburse';
@@ -512,6 +459,7 @@ const form = reactive({
   payeeName: '',
   payeeAccountNo: '',
   payeeBank: '',
+  attachmentOssIds: '',
   remark: ''
 });
 
@@ -559,6 +507,7 @@ const resetCreate = () => {
   form.payeeName = '';
   form.payeeAccountNo = '';
   form.payeeBank = '';
+  form.attachmentOssIds = '';
   form.remark = '';
   createFormRef.value?.clearValidate();
 };
@@ -612,6 +561,7 @@ const submitCreate = async () => {
       payeeName: form.payeeType === 'MANUAL' ? form.payeeName.trim() : undefined,
       payeeAccountNo: form.payeeType === 'MANUAL' ? form.payeeAccountNo.trim() : undefined,
       payeeBank: form.payeeType === 'MANUAL' ? form.payeeBank.trim() || undefined : undefined,
+      attachmentOssIds: form.attachmentOssIds || undefined,
       remark: form.remark || undefined
     });
     ElMessage.success('报销已提交，等待总监审核');
@@ -662,56 +612,6 @@ const handleVoid = async (row: any) => {
     getList();
   } catch (e: any) {
     ElMessage.error(e?.message || '作废申请提交失败');
-  }
-};
-
-// ---------------- 出纳确认转账 ----------------
-const paidVisible = ref(false);
-const paidTarget = ref<ReimburseApply | null>(null);
-const paidForm = reactive({
-  paymentAccountType: 'CORP' as 'CORP' | 'CCB',
-  paymentTime: '',
-  transactionSerialNo: '',
-  voucherOssIds: '',
-  remark: ''
-});
-
-const openPaid = (row: any) => {
-  paidTarget.value = row;
-  paidForm.paymentAccountType = row.paymentAccountType === 'CCB' ? 'CCB' : 'CORP';
-  paidForm.paymentTime = '';
-  paidForm.transactionSerialNo = '';
-  paidForm.voucherOssIds = '';
-  paidForm.remark = '';
-  paidVisible.value = true;
-};
-
-const submitPaid = async () => {
-  if (!paidTarget.value) return;
-  if (!paidForm.paymentTime) {
-    ElMessage.warning('请选择转账时间');
-    return;
-  }
-  if (paidForm.paymentAccountType === 'CORP' && !paidForm.transactionSerialNo) {
-    ElMessage.warning('对公转账请填写交易流水号');
-    return;
-  }
-  submitting.value = true;
-  try {
-    await reimburseApi.confirmPaid(paidTarget.value.id, {
-      paymentAccountType: paidForm.paymentAccountType,
-      paymentTime: paidForm.paymentTime,
-      transactionSerialNo: paidForm.transactionSerialNo || undefined,
-      voucherOssIds: paidForm.voucherOssIds || undefined,
-      remark: paidForm.remark || undefined
-    });
-    ElMessage.success('已确认转账并同步部门收支');
-    paidVisible.value = false;
-    getList();
-  } catch (e: any) {
-    ElMessage.error(e?.message || '确认转账失败');
-  } finally {
-    submitting.value = false;
   }
 };
 
@@ -801,6 +701,10 @@ onMounted(() => {
     min-width: 320px;
   }
 
+  .attachment-box {
+    width: 100%;
+  }
+
   .card-label {
     color: var(--el-text-color-secondary);
     margin-right: 4px;
@@ -816,12 +720,6 @@ onMounted(() => {
   .total-tip {
     font-size: 12px;
     color: var(--el-text-color-secondary);
-  }
-
-  .paid-amount {
-    margin-left: 16px;
-    font-weight: 600;
-    color: var(--el-color-danger);
   }
 
   .detail-section-title {
@@ -846,20 +744,6 @@ onMounted(() => {
     margin-top: 4px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
-  }
-
-  .paid-account-name {
-    font-weight: 600;
-  }
-
-  .account-hint {
-    margin-left: 6px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .ml8 {
-    margin-left: 8px;
   }
 }
 </style>

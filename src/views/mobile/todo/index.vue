@@ -69,6 +69,11 @@
                 <b>{{ field.value }}</b>
               </div>
             </div>
+            <!-- 报销附件：发起时上传的发票 / 收据图片 -->
+            <div v-if="detail?.attachmentOssIds" class="m-attach">
+              <div class="m-attach-title">报销附件</div>
+              <OssImageView :oss-ids="detail.attachmentOssIds" :size="56" />
+            </div>
             <!-- 其他流程：直接复用电脑端「我的待办」办理弹窗的业务明细体 -->
             <div v-else-if="bodyComponent" class="m-detail-host">
               <component :is="bodyComponent" :business-id="task.businessId" />
@@ -192,6 +197,7 @@ import { FLOW_TYPE_TABS, bizType, bizDetail } from '@/hooks/workflow/useWorkflow
 import { reimburseApi, type ReimbursePayAccount } from '@/api/panjia/reimburse';
 import { referralApi } from '@/api/panjia/referral';
 import ImageUpload from '@/components/ImageUpload/index.vue';
+import OssImageView from '@/components/OssImageView/index.vue';
 import { resolveMenuIdByPath } from '@/utils/mobileMenu';
 
 /** 与 PC 一致：是否被授权「我的待办」菜单 */
@@ -590,6 +596,16 @@ onMounted(load);
 
 .m-pay-accounts {
   margin-top: 14px;
+}
+
+.m-attach {
+  margin-top: 12px;
+}
+
+.m-attach-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #909399;
 }
 
 .m-pay-title {

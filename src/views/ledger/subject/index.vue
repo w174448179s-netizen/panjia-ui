@@ -43,6 +43,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" width="70" align="center" />
+        <el-table-column label="不可叠加" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.dedupePeriod" type="warning" size="small">去重</el-tag>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="80" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === '0' ? 'success' : 'info'" size="small">
@@ -117,6 +123,13 @@
             自动取数科目必须是末级科目，且不能再新增子级或手工录入。
           </div>
         </el-form-item>
+        <el-form-item label="不可叠加">
+          <el-switch v-model="form.dedupePeriod" />
+          <div class="form-tip">
+            开启后，同科目 + 同部门下的生效期间不允许重叠（相同、交叉、包含都算重复），重复保存会提示修改已有记录；
+            适合房租等容易录重的科目，其余科目保持关闭（多笔叠加）。
+          </div>
+        </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sortOrder" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
@@ -162,6 +175,7 @@ interface SubjectForm {
   sortOrder: number;
   dataSource: LedgerDataSource;
   status: string;
+  dedupePeriod: boolean;
   remark?: string;
 }
 
@@ -174,6 +188,7 @@ const form = reactive<SubjectForm>({
   sortOrder: 0,
   dataSource: 'MANUAL',
   status: '0',
+  dedupePeriod: false,
   remark: ''
 });
 
@@ -255,6 +270,7 @@ function resetForm() {
   form.sortOrder = 0;
   form.dataSource = 'MANUAL';
   form.status = '0';
+  form.dedupePeriod = false;
   form.remark = '';
 }
 
@@ -293,6 +309,7 @@ function handleEdit(row: any) {
     sortOrder: row.sortOrder,
     dataSource: row.dataSource,
     status: row.status,
+    dedupePeriod: !!row.dedupePeriod,
     remark: row.remark
   });
   dialogVisible.value = true;
@@ -311,6 +328,7 @@ async function handleSubmit() {
       sortOrder: form.sortOrder,
       dataSource: form.dataSource,
       status: form.status,
+      dedupePeriod: form.dedupePeriod,
       remark: form.remark
     };
     if (isEdit.value) {
@@ -364,6 +382,9 @@ onMounted(loadSubjects);
 }
 .ml8 {
   margin-left: 8px;
+}
+.muted {
+  color: #c0c4cc;
 }
 .form-tip {
   width: 100%;

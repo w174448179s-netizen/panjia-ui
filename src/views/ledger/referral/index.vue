@@ -76,10 +76,6 @@
             <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="付款账户" width="120" align="center">
-          <template #default="{ row }">{{ row.paymentAccountName || payAccountLabel(row.paymentAccountType) }}</template>
-        </el-table-column>
-        <el-table-column prop="transactionSerialNo" label="交易流水号" width="160" show-overflow-tooltip />
         <el-table-column prop="createTime" label="申请时间" width="155" align="center">
           <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
         </el-table-column>
@@ -93,15 +89,6 @@
               @click="handleWithdraw(row)"
             >
               撤回
-            </el-button>
-            <el-button
-              v-if="row.status === 'APPROVED'"
-              link
-              type="success"
-              v-hasPermi="['ledger:referral:pay']"
-              @click="openPaid(row)"
-            >
-              确认已转账
             </el-button>
             <el-button
               v-if="row.status === 'PAID' && row.receiverType === 'STORE_MANAGER'"
@@ -238,62 +225,6 @@
       </template>
     </el-dialog>
 
-    <!-- 出纳确认转账 -->
-    <el-dialog v-model="paidVisible" title="确认已转账" width="620px" destroy-on-close>
-      <el-form :model="paidForm" label-width="110px">
-        <el-form-item label="推荐奖单号">
-          <span>{{ paidTarget?.applyNo }}</span>
-          <span class="paid-amount">￥{{ formatMoney(paidTarget?.totalAmount) }}</span>
-        </el-form-item>
-        <el-form-item label="付款账户" required>
-          <span v-if="paidTarget?.paymentAccountName" class="paid-account-name">
-            {{ paidTarget.paymentAccountName }}
-            <el-tag size="small" type="info" class="ml8">总监审核指定</el-tag>
-          </span>
-          <el-radio-group
-            v-else
-            v-model="paidForm.paymentAccountType"
-            :disabled="!!paidTarget?.paymentAccountType"
-          >
-            <el-radio value="CORP">对公账户（民生银行）</el-radio>
-            <el-radio value="CCB">建行私卡</el-radio>
-          </el-radio-group>
-          <div v-if="!paidTarget?.paymentAccountName && paidTarget?.paymentAccountType" class="node-hint">
-            总监审核已指定付款账户，不可修改。
-          </div>
-        </el-form-item>
-        <el-form-item label="转账时间" required>
-          <el-date-picker
-            v-model="paidForm.paymentTime"
-            type="datetime"
-            value-format="YYYY-MM-DDTHH:mm:ss"
-            placeholder="选择转账时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-        <el-form-item label="交易流水号" :required="paidForm.paymentAccountType === 'CORP'">
-          <el-input
-            v-model.trim="paidForm.transactionSerialNo"
-            placeholder="对公转账必填，用于与对公流水自动匹配"
-            maxlength="80"
-          />
-        </el-form-item>
-        <el-form-item label="转账凭证">
-          <ImageUpload v-model="paidForm.voucherOssIds" :limit="9" :file-size="10" />
-        </el-form-item>
-        <el-alert
-          type="info"
-          :closable="false"
-          show-icon
-          title="推荐奖不计入成本；确认后同步到部门收支（展示项），并自动匹配对公流水。收款对象为本人的，需本人后续上传转账记录。"
-        />
-      </el-form>
-      <template #footer>
-        <el-button @click="paidVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitPaid">确认已转账</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 本人上传转账记录 -->
     <el-dialog v-model="receiptVisible" title="上传转账记录" width="560px" destroy-on-close>
       <el-form label-width="110px">
@@ -396,7 +327,6 @@ import type {
   ReferralApply,
   ReferralContractCheck,
   ReferralNodeType,
-  ReferralPayAccount,
   ReferralQuery,
   ReferralReceiverType
 } from '@/api/panjia/referral';
@@ -709,56 +639,6 @@ const handleVoid = async (row: any) => {
   }
 };
 
-// ---------------- 出纳确认转账 ----------------
-const paidVisible = ref(false);
-const paidTarget = ref<ReferralApply | null>(null);
-const paidForm = reactive({
-  paymentAccountType: 'CORP' as ReferralPayAccount,
-  paymentTime: '',
-  transactionSerialNo: '',
-  voucherOssIds: '',
-  remark: ''
-});
-
-const openPaid = (row: any) => {
-  paidTarget.value = row;
-  paidForm.paymentAccountType = (row.paymentAccountType as ReferralPayAccount) || 'CORP';
-  paidForm.paymentTime = '';
-  paidForm.transactionSerialNo = '';
-  paidForm.voucherOssIds = '';
-  paidForm.remark = '';
-  paidVisible.value = true;
-};
-
-const submitPaid = async () => {
-  if (!paidTarget.value) return;
-  if (!paidForm.paymentTime) {
-    ElMessage.warning('请选择转账时间');
-    return;
-  }
-  if (paidForm.paymentAccountType === 'CORP' && !paidForm.transactionSerialNo) {
-    ElMessage.warning('对公转账请填写交易流水号');
-    return;
-  }
-  submitting.value = true;
-  try {
-    await referralApi.confirmPaid(paidTarget.value.id, {
-      paymentAccountType: paidForm.paymentAccountType,
-      paymentTime: paidForm.paymentTime,
-      transactionSerialNo: paidForm.transactionSerialNo || undefined,
-      voucherOssIds: paidForm.voucherOssIds || undefined,
-      remark: paidForm.remark || undefined
-    });
-    ElMessage.success('已确认转账并同步部门收支');
-    paidVisible.value = false;
-    getList();
-  } catch (e: any) {
-    ElMessage.error(e?.message || '确认转账失败');
-  } finally {
-    submitting.value = false;
-  }
-};
-
 // ---------------- 本人上传转账记录 ----------------
 const receiptVisible = ref(false);
 const receiptTarget = ref<ReferralApply | null>(null);
@@ -877,20 +757,6 @@ onMounted(() => {
   .amount-strong {
     font-weight: 600;
     color: var(--el-color-danger);
-  }
-
-  .paid-amount {
-    margin-left: 12px;
-    font-weight: 600;
-    color: var(--el-color-danger);
-  }
-
-  .paid-account-name {
-    font-weight: 600;
-  }
-
-  .ml8 {
-    margin-left: 8px;
   }
 
   .detail-section-title {

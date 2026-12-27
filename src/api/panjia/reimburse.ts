@@ -41,6 +41,8 @@ export interface ReimburseApply {
   paymentTime?: string;
   transactionSerialNo?: string;
   voucherOssIds?: string;
+  /** 发起报销时上传的报销附件（发票/收据图片） */
+  attachmentOssIds?: string;
   status: ReimburseStatus;
   processInstanceId?: string;
   approverId?: ReimburseId;
@@ -104,6 +106,8 @@ export interface ReimburseCreateData {
   payeeName?: string;
   payeeAccountNo?: string;
   payeeBank?: string;
+  /** 报销附件（发票/收据图片 OSS ID，逗号分隔） */
+  attachmentOssIds?: string;
   remark?: string;
 }
 

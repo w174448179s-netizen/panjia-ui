@@ -93,6 +93,12 @@
         <button type="button" class="m-add-btn" @click="addItem">+ 添加明细</button>
       </div>
 
+      <div class="m-card attachment-card">
+        <div class="m-card-head"><span>报销附件</span></div>
+        <ImageUpload v-model="form.attachmentOssIds" :limit="9" :file-size="10" />
+        <p class="m-attach-tip">可上传发票、收据等图片（最多 9 张，单张不超过 10MB）</p>
+      </div>
+
       <div class="m-card">
         <div class="m-form-row">
           <label>备注</label>
@@ -115,6 +121,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { reimburseApi, type LedgerSubjectOption, type MyPayeeCard } from '@/api/panjia/reimburse';
+import ImageUpload from '@/components/ImageUpload/index.vue';
 import type { DeptNode } from '@/api/panjia/types';
 import { useDeptScope } from '@/hooks/useDeptScope';
 import { checkPermi } from '@/utils/permission';
@@ -142,6 +149,7 @@ const form = reactive({
   payeeName: '',
   payeeAccountNo: '',
   payeeBank: '',
+  attachmentOssIds: '',
   remark: ''
 });
 
@@ -211,6 +219,7 @@ const submit = async () => {
       payeeName: form.payeeType === 'MANUAL' ? form.payeeName : undefined,
       payeeAccountNo: form.payeeType === 'MANUAL' ? form.payeeAccountNo : undefined,
       payeeBank: form.payeeType === 'MANUAL' ? form.payeeBank || undefined : undefined,
+      attachmentOssIds: form.attachmentOssIds || undefined,
       remark: form.remark || undefined
     });
     ElMessage.success('报销已提交，等待总监审核');
@@ -274,6 +283,18 @@ onMounted(async () => {
 
 .m-warn {
   color: #e6a23c;
+}
+
+.attachment-card :deep(.el-upload--picture-card),
+.attachment-card :deep(.el-upload-list--picture-card .el-upload-list__item) {
+  width: 84px;
+  height: 84px;
+}
+
+.m-attach-tip {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #909399;
 }
 
 .m-form-row {

@@ -20,6 +20,8 @@ export interface LedgerSubject {
   sortOrder: number;
   dataSource: LedgerDataSource;
   status: string;
+  /** 是否「不可叠加」：同科目 + 同部门 + 同期间只允许一条录入（房租等易录重科目） */
+  dedupePeriod?: boolean;
   remark?: string;
   createTime?: string;
   updateTime?: string;
@@ -93,7 +95,7 @@ export interface LedgerDrilldownRow {
   deptId?: LedgerId;
   deptName?: string;
   direction?: LedgerDirection;
-  /** 该月计入金额（房租为月租金，按月整笔计入） */
+  /** 该月计入金额（房租为月租金，从起租月起按月整笔计入，失效月归下一段期间） */
   amount?: number;
   startDate?: string;
   endDate?: string;

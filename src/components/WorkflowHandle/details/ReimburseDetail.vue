@@ -32,6 +32,9 @@
       <el-descriptions-item label="备注">
         <span class="remark-text">{{ detail.remark || '—' }}</span>
       </el-descriptions-item>
+      <el-descriptions-item label="报销附件" :span="3">
+        <OssImageView :oss-ids="detail.attachmentOssIds" />
+      </el-descriptions-item>
       <el-descriptions-item label="凭证附件" :span="3">
         <OssImageView :oss-ids="detail.voucherOssIds" />
       </el-descriptions-item>
