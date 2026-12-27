@@ -580,7 +580,8 @@ async function submitConfig() {
   }
   saving.value = true;
   try {
-    await rentApi.saveConfig(configForm.roleIds.map(Number));
+    // 角色 ID 为 19 位长整型，转 Number 会丢精度（…0010 → …0000），必须以字符串提交
+    await rentApi.saveConfig(configForm.roleIds);
     configVisible.value = false;
     ElMessage.success('提醒角色已保存');
   } finally {
